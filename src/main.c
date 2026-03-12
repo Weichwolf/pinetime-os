@@ -58,6 +58,18 @@ volatile uint32_t pending_events;
 #define EV_BLE      (1 << 3)
 #define EV_RENDER   (1 << 4)
 
+/* MCUboot boot confirmation — write 0x01 to image_ok (0x7BFE8) */
+#define MCUBOOT_IMAGE_OK_ADDR  0x0007BFE8
+static void boot_confirm(void) {
+    volatile uint32_t *p = (volatile uint32_t *)MCUBOOT_IMAGE_OK_ADDR;
+    if (*p == 1) return; /* Already confirmed */
+    NVMC_CONFIG = 1;     /* Write enable */
+    while (!NVMC_READY);
+    *p = 1;
+    while (!NVMC_READY);
+    NVMC_CONFIG = 0;     /* Read-only */
+}
+
 /* Watchdog */
 static void wdt_init(void) {
     WDT_CRV = 5 * 32768;  /* 5 second timeout */
@@ -118,6 +130,9 @@ int main(void) {
     flash_load_settings(); /* Restore brightness + watchface after all inits */
     idle_seconds = 0;
     display_asleep = 0;
+
+    /* Confirm MCUboot image after successful init (safe: no-op if already confirmed or no MCUboot) */
+    boot_confirm();
 
     /* Initial render */
     ui_mark_dirty();

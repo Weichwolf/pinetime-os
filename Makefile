@@ -39,6 +39,25 @@ $(BUILDDIR)/%.c.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
+# MCUboot image (for PineTime hardware via OTA)
+MCUBOOT_LDFLAGS := $(ARCH) -T src/link_mcuboot.ld -nostdlib -Wl,--gc-sections -flto -Os
+SLOT_SIZE       := 475136
+IMGTOOL         := imgtool
+
+$(BUILDDIR)/$(TARGET)-mcuboot.elf: $(OBJ)
+	$(CC) $(MCUBOOT_LDFLAGS) -o $@ $^ $(LDLIBS)
+
+$(BUILDDIR)/$(TARGET)-mcuboot.bin: $(BUILDDIR)/$(TARGET)-mcuboot.elf
+	$(OBJCOPY) -O binary $< $@
+	@$(SIZE) $<
+
+$(BUILDDIR)/$(TARGET)-mcuboot.img: $(BUILDDIR)/$(TARGET)-mcuboot.bin
+	$(IMGTOOL) create --align 4 --version 0.1.0 --header-size 32 \
+		--slot-size $(SLOT_SIZE) --pad-header $< $@
+	@echo "  MCUboot image: $@ ($$(wc -c < $@) bytes)"
+
+mcuboot: $(BUILDDIR)/$(TARGET)-mcuboot.img
+
 dump: $(BUILDDIR)/$(TARGET).elf
 	$(OBJDUMP) -d $<
 
@@ -84,4 +103,4 @@ clean:
 	rm -rf $(BUILDDIR) $(TESTS_HOST_BIN)
 	rm -f screenshot.ppm snap_*.ppm
 
-.PHONY: all clean dump run headless test test-host test-boot test-screenshot
+.PHONY: all clean dump run headless mcuboot test test-host test-boot test-screenshot

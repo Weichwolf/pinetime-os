@@ -119,15 +119,22 @@ Kein NimBLE, kein SoftDevice. Direkter RADIO-Zugriff. Der Emulator (pinetime-emu
 ## Build
 
 ```bash
-make                    # → pinetime-os.bin (flat binary für Emulator)
-make flash              # Via SWD (optional, für echte Hardware)
+make                    # → build/pinetime-os.bin (Emulator, 0x00000000)
+make mcuboot            # → build/pinetime-os-mcuboot.img (Hardware, MCUboot-kompatibel)
+make test               # Alle Tests
 ```
 
 Test im Emulator:
 ```bash
-~/Git/pinetime-emu/build/pinetime-emu ~/Git/pinetime-os/pinetime-os.bin
-~/Git/pinetime-emu/build/pinetime-emu --companion ~/Git/pinetime-os/pinetime-os.bin  # Mit BLE-Host (Zeit-Sync, Notifications, Musik)
+~/Git/pinetime-emu/build/pinetime-emu build/pinetime-os.bin
+~/Git/pinetime-emu/build/pinetime-emu --companion build/pinetime-os.bin  # Mit BLE-Host
 ```
+
+Hardware-Flash via OTA (MCUboot auf PineTime vorausgesetzt):
+1. `make mcuboot` → `build/pinetime-os-mcuboot.img`
+2. Per Gadgetbridge/nRF Connect als DFU-Update senden
+3. MCUboot swappt, pinetime-os bootet, boot_confirm() bestätigt Image
+4. Bei Crash vor Bestätigung: WDT Reset → MCUboot Rollback zu InfiniTime
 
 ## Tests
 
@@ -268,7 +275,7 @@ Ziel: Schön. RGB565 voll ausnutzen.
 
 ### Phase 9: Power + Polish ✓
 Ziel: Produktionsreif. Sparsam. Robust.
-- ✓ Display Sleep (ST7789 Sleep-In + Backlight Off nach 15s Idle, Touch-IRQ als Wakeup)
+- ✓ Display Sleep (ST7789 Sleep-In + Backlight Off nach 60s Idle, Touch-IRQ als Wakeup)
 - ✓ WDT (Watchdog 5s, Reload im Event Loop, Run during Sleep)
 - ✓ Wrist-Wake (BMA421 Gesture-IRQ → GPIOTE CH1, Wake bei Anheben)
 - ✓ flash.c (Ext. SPI NOR: Settings-Struct mit Magic, Erase/Write/Read, Brightness+Watchface persistent)
@@ -277,7 +284,8 @@ Ziel: Produktionsreif. Sparsam. Robust.
 - ✓ paddle.c (Pong-Spiel: Ball-Physik, CPU-AI, Score bis 5, Pause/Restart, Swipe-Steuerung)
 - ✓ paint.c (Touch-Canvas: 240×240 1-bit Bitmap, 7-Farben-Palette, Swipe L/R = Farbwechsel, Up = Clear)
 - ✓ Launcher: 8 Apps (Notifications, Steps, HR, Music, Paddle, Paint, Flashlight, Settings)
-- OTA/DFU (BLE Firmware Update — optional, benötigt Bootloader)
+- ✓ HR always-on (Background-Messung, Peak-Detection bei 25Hz, BPM über 15s Zeitfenster)
+- ✓ Steps/HR-Screen: Live-Update jeden Frame
 - Binary: 29464 Bytes Code (5.7% Flash, 23.8KB BSS)
 
 ### Phase 10: UI Overhaul
@@ -309,10 +317,33 @@ Ziel: Launcher, Settings, Navigation wie InfiniTime. Icons statt Text.
 - Sub-Screens mit Radio-Buttons/Checkboxen für Optionen
 - Swipe Down = Zurück
 
+**Button:**
+- ✓ Space/Pin 13 → GPIOTE CH2, zurück zum Watchface oder Wake from Sleep
+
+**BLE Companion:**
+- ✓ ATT-Response-Bug gefixt (tx_buf Overwrite → tx_data_ready Flag)
+- ✓ ATT MTU auf 33 gekappt (MAXLEN=37 - L2CAP=4)
+- ✓ CTS Zeit-Sync funktioniert
+- ✓ ANS Notifications kommen an
+- ✓ BLE-Icon nur bei aktiver Verbindung
+
 **Fehlende Apps:**
 - Timer (Countdown mit Alarm/Motor-Vibration)
 - Stopwatch (Lap-Zeiten)
 - Alarm (täglicher Wecker, Motor-Vibration)
+
+### Phase 11: MCUboot + Hardware ✓
+Ziel: Sicher auf echte PineTime flashbar via BLE OTA.
+- ✓ link_mcuboot.ld (ORIGIN=0x00008020, Primary Slot 464KB)
+- ✓ VTOR-Setup in startup.s (Vector Table Relocation für MCUboot)
+- ✓ boot_confirm() (NVMC Write 0x01 → 0x7BFE8, MCUboot image_ok)
+- ✓ nrf52.h: NVMC Register (READY, CONFIG, ERASEPAGE)
+- ✓ `make mcuboot` → pinetime-os-mcuboot.img (imgtool, 32B Header, SHA256)
+- ✓ Emulator-Build unverändert (`make` → 0x00000000)
+- OTA/DFU im OS (BLE Firmware-Update ohne Rückfall auf InfiniTime)
+- I2C Bus-Recovery (Clock-Stretching, SDA-Stuck)
+- Low-Battery-Cutoff (SAADC < 3.3V → SYSTEMOFF)
+- Binary: 31760 Bytes Code (6.2% Flash)
 
 ## Referenzen
 

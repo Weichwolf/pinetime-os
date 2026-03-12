@@ -63,6 +63,13 @@ vectors:
     .thumb_func
     .global Reset_Handler
 Reset_Handler:
+    /* Set VTOR to our vector table (required when MCUboot loads us at 0x8020) */
+    ldr r0, =vectors
+    ldr r1, =0xE000ED08       /* SCB->VTOR */
+    str r0, [r1]
+    dsb
+    isb
+
     /* Enable FPU (CP10 + CP11 full access) */
     ldr r0, =0xE000ED88
     ldr r1, [r0]

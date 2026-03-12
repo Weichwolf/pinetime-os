@@ -4,3 +4,4 @@ build/
 *.ppm
 tests/host/test_*
 !tests/host/test_*.c
+*.o

@@ -342,4 +342,10 @@ static inline uint32_t __get_PRIMASK(void) {
     return r;
 }
 
+/* --- NVMC (0x4001E000) --- */
+#define NVMC_BASE           0x4001E000
+#define NVMC_READY          REG(NVMC_BASE, 0x400)
+#define NVMC_CONFIG         REG(NVMC_BASE, 0x504)
+#define NVMC_ERASEPAGE      REG(NVMC_BASE, 0x508)
+
 #endif /* NRF52_H */
