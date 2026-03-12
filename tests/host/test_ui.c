@@ -6,7 +6,7 @@
 enum screen_id {
     SCREEN_WATCHFACE = 0,
     SCREEN_APP_LAUNCHER,
-    SCREEN_QUICK_SETTINGS,
+    SCREEN_HRVIEW,
     SCREEN_NOTIFICATIONS,
     SCREEN_STEPS,
     SCREEN_HEARTRATE,
@@ -42,6 +42,7 @@ static const uint8_t launcher_screens[] = {
 static uint8_t current_screen;
 static uint8_t prev_screen;
 static uint8_t launcher_page;
+static uint8_t hrview_page;
 
 static void ui_switch(uint8_t s) { prev_screen = current_screen; current_screen = s; }
 
@@ -61,18 +62,20 @@ static void ui_handle(uint8_t g) {
     case SCREEN_WATCHFACE:
         if (g == SWIPE_UP) ui_switch(SCREEN_APP_LAUNCHER);
         else if (g == SWIPE_DOWN) ui_switch(SCREEN_NOTIFICATIONS);
-        else if (g == SWIPE_RIGHT) ui_switch(SCREEN_QUICK_SETTINGS);
+        else if (g == SWIPE_RIGHT) ui_switch(SCREEN_HRVIEW);
         else if (g == SWIPE_LEFT)
             watchface_face = (watchface_face + 1) % WATCHFACE_COUNT;
         break;
     case SCREEN_APP_LAUNCHER:
         if (g == SWIPE_DOWN) ui_switch(SCREEN_WATCHFACE);
-        else if (g == SWIPE_UP && launcher_page < LAUNCHER_PAGES - 1) launcher_page++;
+        else if (g == SWIPE_UP) launcher_page = (launcher_page + 1) % LAUNCHER_PAGES;
         else if (g == TAP && tap_index >= 0 && tap_index < LAUNCHER_APP_COUNT)
             ui_switch(launcher_screens[tap_index]);
         break;
-    case SCREEN_QUICK_SETTINGS:
-        if (g == SWIPE_LEFT) ui_switch(SCREEN_WATCHFACE);
+    case SCREEN_HRVIEW:
+        if (g == SWIPE_DOWN) ui_switch(SCREEN_WATCHFACE);
+        else if (g == SWIPE_RIGHT) hrview_page = (hrview_page + 1) % 5;
+        else if (g == SWIPE_LEFT) hrview_page = (hrview_page + 4) % 5;
         break;
     case SCREEN_NOTIFICATIONS:
         if (g == SWIPE_DOWN && prev_screen == SCREEN_APP_LAUNCHER) ui_back();
@@ -89,6 +92,7 @@ static void reset(void) {
     prev_screen = SCREEN_WATCHFACE;
     launcher_page = 0;
     watchface_face = 0;
+    hrview_page = 0;
     tap_index = -1;
 }
 
@@ -105,11 +109,33 @@ static void test_navigation_basic(void) {
     ui_handle(SWIPE_UP);
     assert(current_screen == SCREEN_WATCHFACE);
 
-    /* Swipe Right → Quick Settings */
+    /* Swipe Right → HR View */
     ui_handle(SWIPE_RIGHT);
-    assert(current_screen == SCREEN_QUICK_SETTINGS);
-    ui_handle(SWIPE_LEFT);
+    assert(current_screen == SCREEN_HRVIEW);
+    ui_handle(SWIPE_DOWN);
     assert(current_screen == SCREEN_WATCHFACE);
+}
+
+static void test_hrview_pages(void) {
+    reset();
+    ui_handle(SWIPE_RIGHT); /* → HR View page 0 */
+    assert(current_screen == SCREEN_HRVIEW);
+    assert(hrview_page == 0);
+
+    ui_handle(SWIPE_RIGHT); /* page 1 */
+    assert(hrview_page == 1);
+    ui_handle(SWIPE_RIGHT); /* page 2 */
+    assert(hrview_page == 2);
+    ui_handle(SWIPE_RIGHT); /* page 3 */
+    assert(hrview_page == 3);
+    ui_handle(SWIPE_RIGHT); /* page 4 */
+    assert(hrview_page == 4);
+    ui_handle(SWIPE_RIGHT); /* wraps to page 0 */
+    assert(hrview_page == 0);
+
+    /* Swipe left wraps backwards */
+    ui_handle(SWIPE_LEFT);
+    assert(hrview_page == 4);
 }
 
 static void test_launcher_tap(void) {
@@ -132,10 +158,11 @@ static void test_launcher_paging(void) {
     ui_handle(SWIPE_UP); /* Page 2 */
     assert(launcher_page == 1);
 
-    ui_handle(SWIPE_UP); /* Already last page */
-    assert(launcher_page == 1);
+    ui_handle(SWIPE_UP); /* Wraps to page 0 */
+    assert(launcher_page == 0);
 
-    /* Tap app on page 2 (index 6 = Flashlight) */
+    /* Go to page 1, tap app (index 6 = Flashlight) */
+    ui_handle(SWIPE_UP);
     tap_index = 6;
     ui_handle(TAP);
     assert(current_screen == SCREEN_FLASHLIGHT);
@@ -176,6 +203,7 @@ static void test_no_ops(void) {
 
 int main(void) {
     test_navigation_basic();
+    test_hrview_pages();
     test_launcher_tap();
     test_launcher_paging();
     test_all_apps_accessible();

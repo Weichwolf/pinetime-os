@@ -23,6 +23,7 @@ extern void paddle_tick(void);
 extern void hr_init(void);
 extern void hr_sample(void);
 extern void hr_tick(void);
+extern void hrview_update(void);
 extern void steps_update(void);
 extern void hr_screen_update(void);
 extern void notify_clear(void);
@@ -187,8 +188,10 @@ int main(void) {
             }
         }
 
-        if (ev & EV_HR)
-            hr_sample(); /* 25Hz via RTC COMPARE[1], runs 24/7 */
+        if (ev & EV_HR) {
+            hr_sample();
+            hrview_update(); /* FFT + spectrogram when new PPG data */
+        }
 
         if (!display_asleep) {
             uint8_t scr = ui_current_screen();
@@ -197,6 +200,8 @@ int main(void) {
                 idle_seconds = 0;
             } else if (scr == 4) { /* SCREEN_STEPS — live update */
                 steps_update();
+                ui_mark_dirty();
+            } else if (scr == 2) { /* SCREEN_HRVIEW — live update */
                 ui_mark_dirty();
             }
             ble_handle();

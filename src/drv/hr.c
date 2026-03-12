@@ -27,11 +27,29 @@ static uint8_t pause_countdown;  /* seconds until next measurement */
 
 /* Peak detection */
 static uint32_t ppg_prev, ppg_prev2;
-static uint8_t ppg_samples;      /* distinct samples in current measurement */
+static uint16_t ppg_samples;      /* distinct samples in current measurement */
 static uint8_t peak_count;
-static uint16_t first_peak_sample; /* sample index of first peak */
-static uint16_t last_peak_sample;  /* sample index of latest peak */
-static uint8_t measure_seconds;    /* seconds since measurement started */
+static uint16_t first_peak_sample;
+static uint16_t last_peak_sample;
+static uint16_t prev_peak_sample;  /* for R-R interval calculation */
+static uint8_t measure_seconds;
+
+/* PPG ring buffer for visualization (256 entries, uint8_t index wraps) */
+#define PPG_RING_SIZE 256
+static uint32_t ppg_ring[PPG_RING_SIZE];
+static uint8_t ppg_ring_idx;
+
+/* R-R intervals in samples at 25Hz */
+#define RR_BUF_SIZE 64
+static uint16_t rr_buf[RR_BUF_SIZE];
+static uint8_t rr_write;
+static uint8_t rr_count;
+
+/* BPM history (one per measurement cycle) */
+#define BPM_HIST_SIZE 240
+static uint8_t bpm_hist[BPM_HIST_SIZE];
+static uint8_t bpm_hist_write;
+static uint8_t bpm_hist_count;
 
 static void sensor_on(void) {
     uint8_t cmd[] = { REG_ENABLE, 0xD0 }; /* HEN=1, HWT=01, PDRIVE=01 */
@@ -51,6 +69,7 @@ static void start_measurement(void) {
     ppg_prev2 = 0;
     ppg_samples = 0;
     peak_count = 0;
+    prev_peak_sample = 0;
     measure_seconds = 0;
     sensor_on();
 }
@@ -58,7 +77,12 @@ static void start_measurement(void) {
 void hr_init(void) {
     hr_bpm = 0;
     ppg_value = 0;
-    pause_countdown = 0; /* Start measuring immediately */
+    ppg_ring_idx = 0;
+    rr_write = 0;
+    rr_count = 0;
+    bpm_hist_write = 0;
+    bpm_hist_count = 0;
+    pause_countdown = 0;
     start_measurement();
 }
 
@@ -84,21 +108,37 @@ void hr_sample(void) {
     ppg_value = v;
     ppg_samples++;
 
+    /* Store in ring buffer */
+    ppg_ring[ppg_ring_idx++] = v; /* uint8_t wraps at 256 */
+
     /* Peak detection: prev > both neighbors */
     if (ppg_samples >= 3 && ppg_prev > ppg_prev2 && ppg_prev > v) {
         peak_count++;
+        uint16_t peak_at = ppg_samples - 1; /* prev was the peak */
+
         if (peak_count == 1)
-            first_peak_sample = ppg_samples - 1; /* prev was the peak */
-        last_peak_sample = ppg_samples - 1;
+            first_peak_sample = peak_at;
+
+        /* R-R interval (from 2nd peak onward) */
+        if (peak_count > 1) {
+            uint16_t rr = peak_at - prev_peak_sample;
+            rr_buf[rr_write & (RR_BUF_SIZE - 1)] = rr;
+            rr_write++;
+            if (rr_count < RR_BUF_SIZE) rr_count++;
+        }
+        prev_peak_sample = peak_at;
+        last_peak_sample = peak_at;
 
         if (peak_count >= HR_TARGET_PEAKS) {
-            /* BPM = 60 * intervals / time_in_seconds
-             * intervals = peak_count - 1
-             * time_in_seconds = (last - first) / 25 */
             uint16_t span = last_peak_sample - first_peak_sample;
             if (span > 0)
                 hr_bpm = (uint8_t)(((uint32_t)(peak_count - 1) * 60 * 25) / span);
-            /* Done — sleep sensor */
+
+            /* Store in BPM history */
+            bpm_hist[bpm_hist_write % BPM_HIST_SIZE] = hr_bpm;
+            bpm_hist_write++;
+            if (bpm_hist_count < BPM_HIST_SIZE) bpm_hist_count++;
+
             sensor_off();
             state = HR_SLEEPING;
             pause_countdown = HR_PAUSE_SEC;
@@ -117,7 +157,6 @@ void hr_tick(void) {
         if (pause_countdown == 0)
             start_measurement();
     } else {
-        /* Timeout: if no 5 peaks in HR_TIMEOUT_SEC, give up this cycle */
         measure_seconds++;
         if (measure_seconds >= HR_TIMEOUT_SEC) {
             sensor_off();
@@ -127,14 +166,16 @@ void hr_tick(void) {
     }
 }
 
-uint8_t hr_get_bpm(void) {
-    return hr_bpm;
-}
+uint8_t hr_get_bpm(void) { return hr_bpm; }
+uint32_t hr_get_ppg(void) { return ppg_value; }
+uint8_t hr_is_enabled(void) { return hr_enabled; }
 
-uint32_t hr_get_ppg(void) {
-    return ppg_value;
-}
-
-uint8_t hr_is_enabled(void) {
-    return hr_enabled;
-}
+/* Visualization accessors */
+const uint32_t *hr_ppg_ring(void) { return ppg_ring; }
+uint8_t hr_ppg_ring_idx(void) { return ppg_ring_idx; }
+const uint16_t *hr_rr_buf(void) { return rr_buf; }
+uint8_t hr_rr_count(void) { return rr_count; }
+uint8_t hr_rr_write_idx(void) { return rr_write; }
+const uint8_t *hr_bpm_hist(void) { return bpm_hist; }
+uint8_t hr_bpm_hist_count(void) { return bpm_hist_count; }
+uint8_t hr_bpm_hist_write_idx(void) { return bpm_hist_write; }

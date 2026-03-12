@@ -4,7 +4,7 @@
 enum screen_id {
     SCREEN_WATCHFACE = 0,
     SCREEN_APP_LAUNCHER,
-    SCREEN_QUICK_SETTINGS,
+    SCREEN_HRVIEW,
     SCREEN_NOTIFICATIONS,
     SCREEN_STEPS,
     SCREEN_HEARTRATE,
@@ -191,28 +191,16 @@ static int launcher_tap_index(uint16_t tx, uint16_t ty) {
     return idx;
 }
 
-/* --- Quick Settings --- */
-extern void settings_brightness_up(void);
-extern void settings_brightness_down(void);
-
-static void qsettings_draw(uint16_t *buf, uint16_t y, uint16_t h) {
-    gradient_fill_v(buf, 240, h, 0x4000, 0x4208, y, 240);
-
-    const char *title = "Quick Settings";
-    int tw = font_measure_small(title);
-    font_draw_small(buf, 240, (240 - tw) / 2, 30, y, h, title, 0xFFFF);
-
-    font_draw_small(buf, 240, 20, 80, y, h, "Swipe L/R: Brightness", 0xBDF7);
-    font_draw_small(buf, 240, 20, 120, y, h, "Swipe Up: Back", 0xBDF7);
-}
-
-static void qsettings_init(void) { }
+/* --- HR View (5-page health dashboard) --- */
+extern void hrview_draw(uint16_t *buf, uint16_t y, uint16_t h);
+extern void hrview_init(void);
+extern void hrview_handle_gesture(uint8_t gesture);
 
 /* --- Screen Table --- */
 static const screen_t screens[] = {
     [SCREEN_WATCHFACE]      = { watchface_draw_tile, watchface_init,    0 },
     [SCREEN_APP_LAUNCHER]   = { launcher_draw,       launcher_init,     0 },
-    [SCREEN_QUICK_SETTINGS] = { qsettings_draw,      qsettings_init,   0 },
+    [SCREEN_HRVIEW]         = { hrview_draw,          hrview_init,      0 },
     [SCREEN_NOTIFICATIONS]  = { notify_draw,          notify_init,       0 },
     [SCREEN_STEPS]          = { steps_draw,           steps_init,        0 },
     [SCREEN_HEARTRATE]      = { hr_screen_draw,       hr_screen_init,    hr_screen_exit },
@@ -305,7 +293,7 @@ void ui_handle_gesture(uint8_t gesture) {
         else if (gesture == 1) /* SWIPE_DOWN */
             ui_switch_dir(SCREEN_NOTIFICATIONS, -1);
         else if (gesture == 4) /* SWIPE_RIGHT */
-            ui_switch_dir(SCREEN_QUICK_SETTINGS, 1);
+            ui_switch_dir(SCREEN_HRVIEW, 1);
         else if (gesture == 3) { /* SWIPE_LEFT — cycle watchface */
             watchface_next_face();
             watchface_update();
@@ -327,14 +315,11 @@ void ui_handle_gesture(uint8_t gesture) {
         }
         break;
 
-    case SCREEN_QUICK_SETTINGS:
-        if (gesture == 3) /* SWIPE_LEFT — back to watchface */
+    case SCREEN_HRVIEW:
+        if (gesture == 1) /* SWIPE_DOWN = back */
             ui_switch_dir(SCREEN_WATCHFACE, -1);
-        else if (gesture == 2) { /* SWIPE_UP */
-            settings_brightness_up();
-            screen_dirty = 1;
-        } else if (gesture == 1) { /* SWIPE_DOWN */
-            settings_brightness_down();
+        else {
+            hrview_handle_gesture(gesture);
             screen_dirty = 1;
         }
         break;
