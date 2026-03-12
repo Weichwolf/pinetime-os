@@ -2,94 +2,137 @@
 #include <stdio.h>
 #include <stdint.h>
 
-/* Test UI state machine logic without hardware */
-
+/* Screen IDs (mirror ui.c) */
 enum screen_id {
     SCREEN_WATCHFACE = 0,
     SCREEN_APP_LAUNCHER,
     SCREEN_QUICK_SETTINGS,
+    SCREEN_NOTIFICATIONS,
+    SCREEN_STEPS,
+    SCREEN_HEARTRATE,
+    SCREEN_FLASHLIGHT,
+    SCREEN_SETTINGS,
     SCREEN_COUNT
 };
 
 /* Gesture codes */
-#define GESTURE_SWIPE_DOWN  1
-#define GESTURE_SWIPE_UP    2
-#define GESTURE_SWIPE_LEFT  3
-#define GESTURE_SWIPE_RIGHT 4
-#define GESTURE_TAP         5
+#define SWIPE_DOWN  1
+#define SWIPE_UP    2
+#define SWIPE_LEFT  3
+#define SWIPE_RIGHT 4
+#define TAP         5
 
 /* Simplified UI state machine (mirrors ui.c logic) */
 static uint8_t current_screen;
+static uint8_t prev_screen;
+static uint8_t launcher_sel;
 
-static void ui_handle_gesture(uint8_t gesture) {
+#define LAUNCHER_ITEM_COUNT 5
+static const uint8_t launcher_targets[] = {
+    SCREEN_NOTIFICATIONS, SCREEN_STEPS, SCREEN_HEARTRATE,
+    SCREEN_FLASHLIGHT, SCREEN_SETTINGS
+};
+
+static void ui_switch(uint8_t s) { prev_screen = current_screen; current_screen = s; }
+
+static void ui_back(void) {
+    if (current_screen == SCREEN_WATCHFACE) return;
+    uint8_t target = SCREEN_WATCHFACE;
+    if (current_screen >= SCREEN_NOTIFICATIONS && prev_screen == SCREEN_APP_LAUNCHER)
+        target = SCREEN_APP_LAUNCHER;
+    ui_switch(target);
+}
+
+static void ui_handle(uint8_t g) {
     switch (current_screen) {
     case SCREEN_WATCHFACE:
-        if (gesture == GESTURE_SWIPE_UP)
-            current_screen = SCREEN_APP_LAUNCHER;
-        else if (gesture == GESTURE_SWIPE_DOWN)
-            current_screen = SCREEN_QUICK_SETTINGS;
+        if (g == SWIPE_UP) ui_switch(SCREEN_APP_LAUNCHER);
+        else if (g == SWIPE_DOWN) ui_switch(SCREEN_QUICK_SETTINGS);
         break;
     case SCREEN_APP_LAUNCHER:
-        if (gesture == GESTURE_SWIPE_DOWN)
-            current_screen = SCREEN_WATCHFACE;
+        if (g == SWIPE_DOWN) ui_switch(SCREEN_WATCHFACE);
+        else if (g == TAP) ui_switch(launcher_targets[launcher_sel]);
+        else if (g == SWIPE_UP && launcher_sel < LAUNCHER_ITEM_COUNT - 1) launcher_sel++;
         break;
     case SCREEN_QUICK_SETTINGS:
-        if (gesture == GESTURE_SWIPE_UP)
-            current_screen = SCREEN_WATCHFACE;
+        if (g == SWIPE_UP) ui_switch(SCREEN_WATCHFACE);
+        break;
+    default:
+        if (g == SWIPE_DOWN) ui_back();
         break;
     }
 }
 
-static void test_watchface_to_launcher(void) {
-    current_screen = SCREEN_WATCHFACE;
-    ui_handle_gesture(GESTURE_SWIPE_UP);
+static void reset(void) { current_screen = SCREEN_WATCHFACE; prev_screen = SCREEN_WATCHFACE; launcher_sel = 0; }
+
+static void test_navigation_basic(void) {
+    reset();
+    ui_handle(SWIPE_UP);
     assert(current_screen == SCREEN_APP_LAUNCHER);
-}
-
-static void test_launcher_back_to_watchface(void) {
-    current_screen = SCREEN_APP_LAUNCHER;
-    ui_handle_gesture(GESTURE_SWIPE_DOWN);
+    ui_handle(SWIPE_DOWN);
     assert(current_screen == SCREEN_WATCHFACE);
-}
 
-static void test_watchface_to_quick_settings(void) {
-    current_screen = SCREEN_WATCHFACE;
-    ui_handle_gesture(GESTURE_SWIPE_DOWN);
+    ui_handle(SWIPE_DOWN);
     assert(current_screen == SCREEN_QUICK_SETTINGS);
-}
-
-static void test_quick_settings_back(void) {
-    current_screen = SCREEN_QUICK_SETTINGS;
-    ui_handle_gesture(GESTURE_SWIPE_UP);
+    ui_handle(SWIPE_UP);
     assert(current_screen == SCREEN_WATCHFACE);
 }
 
-static void test_no_op_gestures(void) {
-    /* Swipe left/right on watchface should do nothing (yet) */
-    current_screen = SCREEN_WATCHFACE;
-    ui_handle_gesture(GESTURE_SWIPE_LEFT);
-    assert(current_screen == SCREEN_WATCHFACE);
-    ui_handle_gesture(GESTURE_SWIPE_RIGHT);
-    assert(current_screen == SCREEN_WATCHFACE);
-    ui_handle_gesture(GESTURE_TAP);
-    assert(current_screen == SCREEN_WATCHFACE);
-}
+static void test_launcher_select(void) {
+    reset();
+    ui_handle(SWIPE_UP); /* → launcher */
+    assert(launcher_sel == 0);
 
-static void test_launcher_ignores_wrong_gesture(void) {
-    current_screen = SCREEN_APP_LAUNCHER;
-    ui_handle_gesture(GESTURE_SWIPE_UP);
+    ui_handle(TAP); /* Select Notifications */
+    assert(current_screen == SCREEN_NOTIFICATIONS);
+
+    ui_handle(SWIPE_DOWN); /* Back from notifications → launcher */
     assert(current_screen == SCREEN_APP_LAUNCHER);
-    ui_handle_gesture(GESTURE_SWIPE_LEFT);
+}
+
+static void test_launcher_scroll_and_select(void) {
+    reset();
+    ui_handle(SWIPE_UP); /* → launcher */
+    launcher_sel = 0;
+
+    ui_handle(SWIPE_UP); /* Scroll to index 1 */
+    assert(launcher_sel == 1);
+
+    ui_handle(TAP); /* Select Steps */
+    assert(current_screen == SCREEN_STEPS);
+
+    ui_handle(SWIPE_DOWN); /* Back → launcher */
     assert(current_screen == SCREEN_APP_LAUNCHER);
+}
+
+static void test_all_apps_accessible(void) {
+    for (int i = 0; i < LAUNCHER_ITEM_COUNT; i++) {
+        reset();
+        ui_handle(SWIPE_UP);
+        launcher_sel = i;
+        ui_handle(TAP);
+        assert(current_screen == launcher_targets[i]);
+        ui_handle(SWIPE_DOWN);
+        assert(current_screen == SCREEN_APP_LAUNCHER);
+    }
+}
+
+static void test_no_ops(void) {
+    reset();
+    ui_handle(SWIPE_LEFT);
+    assert(current_screen == SCREEN_WATCHFACE);
+    ui_handle(SWIPE_RIGHT);
+    assert(current_screen == SCREEN_WATCHFACE);
+    ui_handle(TAP);
+    assert(current_screen == SCREEN_WATCHFACE);
 }
 
 int main(void) {
-    test_watchface_to_launcher();
-    test_launcher_back_to_watchface();
-    test_watchface_to_quick_settings();
-    test_quick_settings_back();
-    test_no_op_gestures();
-    test_launcher_ignores_wrong_gesture();
+    test_navigation_basic();
+    test_launcher_select();
+    test_launcher_scroll_and_select();
+    test_all_apps_accessible();
+    test_no_ops();
     printf("ui: all tests passed\n");
     return 0;
 }

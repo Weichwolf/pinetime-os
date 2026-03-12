@@ -5,32 +5,47 @@ enum screen_id {
     SCREEN_WATCHFACE = 0,
     SCREEN_APP_LAUNCHER,
     SCREEN_QUICK_SETTINGS,
+    SCREEN_NOTIFICATIONS,
+    SCREEN_STEPS,
+    SCREEN_HEARTRATE,
+    SCREEN_FLASHLIGHT,
+    SCREEN_SETTINGS,
     SCREEN_COUNT
 };
 
 /* Screen callbacks */
 typedef void (*screen_draw_fn)(uint16_t *buf, uint16_t y, uint16_t h);
 typedef void (*screen_init_fn)(void);
-typedef void (*screen_event_fn)(uint8_t gesture);
 
 typedef struct {
     screen_draw_fn draw;
     screen_init_fn init;
-    screen_event_fn event;
+    screen_init_fn exit; /* Called when leaving screen */
 } screen_t;
 
-/* External screen implementations */
+/* External screens */
 extern void watchface_draw_tile(uint16_t *buf, uint16_t y, uint16_t h);
 extern void watchface_init(void);
 extern void watchface_update(void);
 
-/* Forward declarations for placeholder screens */
-static void launcher_draw(uint16_t *buf, uint16_t y, uint16_t h);
-static void launcher_init(void);
-static void qsettings_draw(uint16_t *buf, uint16_t y, uint16_t h);
-static void qsettings_init(void);
+extern void notify_draw(uint16_t *buf, uint16_t y, uint16_t h);
+extern void notify_init(void);
 
-/* Gradient + font for placeholder screens */
+extern void steps_draw(uint16_t *buf, uint16_t y, uint16_t h);
+extern void steps_init(void);
+
+extern void hr_screen_draw(uint16_t *buf, uint16_t y, uint16_t h);
+extern void hr_screen_init(void);
+extern void hr_screen_exit(void);
+
+extern void flashlight_draw(uint16_t *buf, uint16_t y, uint16_t h);
+extern void flashlight_init(void);
+extern void flashlight_exit(void);
+
+extern void settings_draw(uint16_t *buf, uint16_t y, uint16_t h);
+extern void settings_init(void);
+
+/* Gradient + font */
 extern void gradient_fill_v(uint16_t *buf, uint16_t w, uint16_t h,
                             uint16_t c_top, uint16_t c_bot,
                             uint16_t y_off, uint16_t y_total);
@@ -42,19 +57,72 @@ extern int font_measure_small(const char *str);
 /* Render API */
 extern void render_frame(void (*draw_tile)(uint16_t *buf, uint16_t y, uint16_t h));
 
-/* Screen table */
+/* --- App Launcher --- */
+#define LAUNCHER_ITEM_COUNT 5
+static const char *launcher_items[] = {
+    "Notifications", "Steps", "Heart Rate", "Flashlight", "Settings"
+};
+static const uint8_t launcher_targets[] = {
+    SCREEN_NOTIFICATIONS, SCREEN_STEPS, SCREEN_HEARTRATE,
+    SCREEN_FLASHLIGHT, SCREEN_SETTINGS
+};
+static uint8_t launcher_sel;
+
+static void launcher_draw(uint16_t *buf, uint16_t y, uint16_t h) {
+    gradient_fill_v(buf, 240, h, 0x0208, 0x2000, y, 240);
+
+    const char *title = "Apps";
+    int tw = font_measure_small(title);
+    font_draw_small(buf, 240, (240 - tw) / 2, 15, y, h, title, 0xFFFF);
+
+    for (int i = 0; i < LAUNCHER_ITEM_COUNT; i++) {
+        uint16_t color = (i == launcher_sel) ? 0x07FF : 0xBDF7; /* cyan if selected */
+        int iy = 50 + i * 30;
+        font_draw_small(buf, 240, 30, iy, y, h, launcher_items[i], color);
+        if (i == launcher_sel)
+            font_draw_small(buf, 240, 10, iy, y, h, ">", color);
+    }
+}
+
+static void launcher_init(void) { launcher_sel = 0; }
+
+/* --- Quick Settings --- */
+extern void settings_brightness_up(void);
+extern void settings_brightness_down(void);
+
+static void qsettings_draw(uint16_t *buf, uint16_t y, uint16_t h) {
+    gradient_fill_v(buf, 240, h, 0x4000, 0x4208, y, 240);
+
+    const char *title = "Quick Settings";
+    int tw = font_measure_small(title);
+    font_draw_small(buf, 240, (240 - tw) / 2, 30, y, h, title, 0xFFFF);
+
+    font_draw_small(buf, 240, 20, 80, y, h, "Swipe L/R: Brightness", 0xBDF7);
+    font_draw_small(buf, 240, 20, 120, y, h, "Swipe Up: Back", 0xBDF7);
+}
+
+static void qsettings_init(void) { }
+
+/* --- Screen Table --- */
 static const screen_t screens[] = {
-    [SCREEN_WATCHFACE]      = { watchface_draw_tile, watchface_init,  0 },
-    [SCREEN_APP_LAUNCHER]   = { launcher_draw,       launcher_init,   0 },
-    [SCREEN_QUICK_SETTINGS] = { qsettings_draw,      qsettings_init,  0 },
+    [SCREEN_WATCHFACE]      = { watchface_draw_tile, watchface_init,    0 },
+    [SCREEN_APP_LAUNCHER]   = { launcher_draw,       launcher_init,     0 },
+    [SCREEN_QUICK_SETTINGS] = { qsettings_draw,      qsettings_init,   0 },
+    [SCREEN_NOTIFICATIONS]  = { notify_draw,          notify_init,       0 },
+    [SCREEN_STEPS]          = { steps_draw,           steps_init,        0 },
+    [SCREEN_HEARTRATE]      = { hr_screen_draw,       hr_screen_init,    hr_screen_exit },
+    [SCREEN_FLASHLIGHT]     = { flashlight_draw,      flashlight_init,   flashlight_exit },
+    [SCREEN_SETTINGS]       = { settings_draw,        settings_init,     0 },
 };
 
 /* UI state */
 static uint8_t current_screen;
+static uint8_t prev_screen;
 static uint8_t screen_dirty;
 
 void ui_init(void) {
     current_screen = SCREEN_WATCHFACE;
+    prev_screen = SCREEN_WATCHFACE;
     screen_dirty = 1;
 }
 
@@ -64,10 +132,23 @@ uint8_t ui_current_screen(void) {
 
 static void ui_switch(uint8_t screen) {
     if (screen >= SCREEN_COUNT) return;
+    /* Call exit on old screen */
+    if (screens[current_screen].exit)
+        screens[current_screen].exit();
+    prev_screen = current_screen;
     current_screen = screen;
     if (screens[screen].init)
         screens[screen].init();
     screen_dirty = 1;
+}
+
+static void ui_back(void) {
+    if (current_screen == SCREEN_WATCHFACE) return;
+    /* Apps go back to launcher, launcher/qsettings go to watchface */
+    uint8_t target = SCREEN_WATCHFACE;
+    if (current_screen >= SCREEN_NOTIFICATIONS && prev_screen == SCREEN_APP_LAUNCHER)
+        target = SCREEN_APP_LAUNCHER;
+    ui_switch(target);
 }
 
 void ui_handle_gesture(uint8_t gesture) {
@@ -80,13 +161,38 @@ void ui_handle_gesture(uint8_t gesture) {
         break;
 
     case SCREEN_APP_LAUNCHER:
-        if (gesture == 1) /* SWIPE_DOWN */
+        if (gesture == 1) /* SWIPE_DOWN — back to watchface */
             ui_switch(SCREEN_WATCHFACE);
+        else if (gesture == 2) { /* SWIPE_UP — scroll down */
+            if (launcher_sel < LAUNCHER_ITEM_COUNT - 1) {
+                launcher_sel++;
+                screen_dirty = 1;
+            }
+        } else if (gesture == 5) { /* TAP — select */
+            ui_switch(launcher_targets[launcher_sel]);
+        } else if (gesture == 3) { /* SWIPE_LEFT — prev item */
+            if (launcher_sel > 0) { launcher_sel--; screen_dirty = 1; }
+        } else if (gesture == 4) { /* SWIPE_RIGHT — next item */
+            if (launcher_sel < LAUNCHER_ITEM_COUNT - 1) { launcher_sel++; screen_dirty = 1; }
+        }
         break;
 
     case SCREEN_QUICK_SETTINGS:
         if (gesture == 2) /* SWIPE_UP */
             ui_switch(SCREEN_WATCHFACE);
+        else if (gesture == 4) { /* SWIPE_RIGHT */
+            settings_brightness_up();
+            screen_dirty = 1;
+        } else if (gesture == 3) { /* SWIPE_LEFT */
+            settings_brightness_down();
+            screen_dirty = 1;
+        }
+        break;
+
+    default:
+        /* All app screens: swipe down = back */
+        if (gesture == 1)
+            ui_back();
         break;
     }
 }
@@ -100,34 +206,3 @@ void ui_render(void) {
 void ui_mark_dirty(void) {
     screen_dirty = 1;
 }
-
-screen_draw_fn ui_get_draw_fn(void) {
-    return screens[current_screen].draw;
-}
-
-/* --- App Launcher (placeholder) --- */
-#define COLOR_LAUNCHER_TOP  0x0208  /* dark teal */
-#define COLOR_LAUNCHER_BOT  0x2000  /* dark green */
-#define COLOR_TEXT          0xFFFF
-
-static void launcher_draw(uint16_t *buf, uint16_t y, uint16_t h) {
-    gradient_fill_v(buf, 240, h, COLOR_LAUNCHER_TOP, COLOR_LAUNCHER_BOT, y, 240);
-    const char *title = "App Launcher";
-    int tw = font_measure_small(title);
-    font_draw_small(buf, 240, (240 - tw) / 2, 110, y, h, title, COLOR_TEXT);
-}
-
-static void launcher_init(void) { }
-
-/* --- Quick Settings (placeholder) --- */
-#define COLOR_QS_TOP  0x4000  /* dark red */
-#define COLOR_QS_BOT  0x4208  /* dark warm */
-
-static void qsettings_draw(uint16_t *buf, uint16_t y, uint16_t h) {
-    gradient_fill_v(buf, 240, h, COLOR_QS_TOP, COLOR_QS_BOT, y, 240);
-    const char *title = "Quick Settings";
-    int tw = font_measure_small(title);
-    font_draw_small(buf, 240, (240 - tw) / 2, 110, y, h, title, COLOR_TEXT);
-}
-
-static void qsettings_init(void) { }

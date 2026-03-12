@@ -199,13 +199,18 @@ Ziel: Swipe-Gesten wechseln zwischen Screens.
 - Button/Swipe Left/Right → Phase 8 (Watchface-Wechsel, Transitions)
 - Binary: 17988 Bytes Code
 
-### Phase 5: Kern-Apps
+### Phase 5: Kern-Apps ✓
 Ziel: Grundfunktionen über Touch erreichbar.
-- Notification Queue + Anzeige-Screen (Swipe Down auf Watchface → Notification List)
-- Schrittzähler (BMA421 Step Counter Register, Anzeige auf Watchface + eigener Screen)
-- Herzfrequenz (HRS3300 PPG-Messung, eigener Screen mit Graph)
-- Taschenlampe (Backlight Max, weißer Screen)
-- Einstellungen (Brightness, Wake-Gesture, Watchface-Auswahl)
+- ✓ accel.c (BMA421 I2C 0x18, Step Counter aus Register 0x1E-0x21)
+- ✓ hr.c (HRS3300 I2C 0x44, PPG Enable/Sample, Peak-Detection BPM)
+- ✓ notify.c (Notification Queue 8 Slots, Push/Scroll/Draw)
+- ✓ apps.c (Steps-Screen, HR-Screen mit BPM, Flashlight, Settings mit Brightness)
+- ✓ ui.c erweitert: 8 Screens (Watchface/Launcher/QSettings/Notify/Steps/HR/Flash/Settings)
+- ✓ App-Launcher mit Selektion (Swipe Up/Down = Scroll, Tap = Select)
+- ✓ Quick Settings: Swipe Left/Right = Brightness
+- ✓ Alle Apps: Swipe Down = Zurück zum Launcher
+- ✓ Host-Tests: UI Navigation mit Launcher-Selection (5 Testfälle)
+- Binary: 19668 Bytes Code
 
 ### Phase 6: BLE Stack
 Ziel: Verbindung mit Companion-App (Gadgetbridge), Zeit-Sync.
