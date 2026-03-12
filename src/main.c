@@ -164,7 +164,6 @@ int main(void) {
                 } else {
                     uint8_t scr = ui_current_screen();
                     if (scr == 0) { watchface_update(); ui_mark_dirty(); }
-                    else if (scr == 4) { steps_update(); ui_mark_dirty(); }   /* SCREEN_STEPS */
                     else if (scr == 5) { hr_screen_update(); ui_mark_dirty(); } /* SCREEN_HEARTRATE */
                 }
             }
@@ -173,10 +172,13 @@ int main(void) {
         hr_sample(); /* ~30Hz peak detection (runs even during sleep for continuous BPM) */
 
         if (!display_asleep) {
-            /* Game tick: paddle runs at frame rate when active */
-            if (ui_current_screen() == 9) { /* SCREEN_PADDLE */
+            uint8_t scr = ui_current_screen();
+            if (scr == 9) { /* SCREEN_PADDLE */
                 paddle_tick();
-                idle_seconds = 0; /* Don't sleep during game */
+                idle_seconds = 0;
+            } else if (scr == 4) { /* SCREEN_STEPS — live update */
+                steps_update();
+                ui_mark_dirty();
             }
             ble_handle();
             ui_render();
