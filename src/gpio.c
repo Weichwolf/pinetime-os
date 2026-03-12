@@ -1,37 +1,33 @@
 #include "nrf52.h"
 
 void gpio_init(void) {
-    /* LCD control pins: output, push-pull */
+    /* All output pins — set DIR register (emulator reads DIR, not PIN_CNF) */
+    uint32_t out_mask =
+        (1 << PIN_LCD_CS) | (1 << PIN_LCD_DC) | (1 << PIN_LCD_RST) |
+        (1 << PIN_LCD_BL_LO) | (1 << PIN_LCD_BL_MID) | (1 << PIN_LCD_BL_HI) |
+        (1 << PIN_MOTOR) | (1 << PIN_TOUCH_RST) | (1 << PIN_SPI_FLASH_CS);
+    GPIO_DIRSET = out_mask;
+
+    /* PIN_CNF: output config */
     GPIO_PIN_CNF(PIN_LCD_CS)  = PIN_CNF_DIR_OUTPUT;
     GPIO_PIN_CNF(PIN_LCD_DC)  = PIN_CNF_DIR_OUTPUT;
     GPIO_PIN_CNF(PIN_LCD_RST) = PIN_CNF_DIR_OUTPUT;
-
-    /* LCD CS high (deselected), RST high (not reset) */
-    GPIO_OUTSET = (1 << PIN_LCD_CS) | (1 << PIN_LCD_RST);
-
-    /* Backlight pins: output, all off initially */
     GPIO_PIN_CNF(PIN_LCD_BL_LO)  = PIN_CNF_DIR_OUTPUT;
     GPIO_PIN_CNF(PIN_LCD_BL_MID) = PIN_CNF_DIR_OUTPUT;
     GPIO_PIN_CNF(PIN_LCD_BL_HI)  = PIN_CNF_DIR_OUTPUT;
-    GPIO_OUTSET = (1 << PIN_LCD_BL_LO) | (1 << PIN_LCD_BL_MID) | (1 << PIN_LCD_BL_HI);
-
-    /* Button: input with pull-up (active low on PineTime) */
-    GPIO_PIN_CNF(PIN_BUTTON) = PIN_CNF_DIR_INPUT | PIN_CNF_INPUT_CONNECT | PIN_CNF_PULL_UP;
-
-    /* Motor: output, off */
     GPIO_PIN_CNF(PIN_MOTOR) = PIN_CNF_DIR_OUTPUT;
-    GPIO_OUTCLR = (1 << PIN_MOTOR);
-
-    /* Touch reset: output, hold high */
     GPIO_PIN_CNF(PIN_TOUCH_RST) = PIN_CNF_DIR_OUTPUT;
-    GPIO_OUTSET = (1 << PIN_TOUCH_RST);
+    GPIO_PIN_CNF(PIN_SPI_FLASH_CS) = PIN_CNF_DIR_OUTPUT;
 
-    /* Touch IRQ: input */
+    /* PIN_CNF: input config */
+    GPIO_PIN_CNF(PIN_BUTTON) = PIN_CNF_DIR_INPUT | PIN_CNF_INPUT_CONNECT | PIN_CNF_PULL_UP;
     GPIO_PIN_CNF(PIN_TOUCH_IRQ) = PIN_CNF_DIR_INPUT | PIN_CNF_INPUT_CONNECT;
 
-    /* SPI Flash CS: output, high (deselected) */
-    GPIO_PIN_CNF(PIN_SPI_FLASH_CS) = PIN_CNF_DIR_OUTPUT;
-    GPIO_OUTSET = (1 << PIN_SPI_FLASH_CS);
+    /* Initial output state */
+    GPIO_OUTSET = (1 << PIN_LCD_CS) | (1 << PIN_LCD_RST) |
+                  (1 << PIN_LCD_BL_LO) | (1 << PIN_LCD_BL_MID) | (1 << PIN_LCD_BL_HI) |
+                  (1 << PIN_TOUCH_RST) | (1 << PIN_SPI_FLASH_CS);
+    GPIO_OUTCLR = (1 << PIN_MOTOR);
 }
 
 void gpio_backlight_set(uint8_t level) {

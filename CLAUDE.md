@@ -164,14 +164,16 @@ Ziel: Firmware bootet im Emulator, Peripherals initialisiert.
 - ✓ main.c (Event Loop Skeleton mit WFE)
 - ✓ Boot-Test: `pinetime-emu --headless --timeout 1000` ohne Crash (584 Bytes)
 
-### Phase 2: Display + Tile-Renderer
+### Phase 2: Display + Tile-Renderer ✓
 Ziel: ST7789 zeigt Farbe auf dem Bildschirm.
-- display.c (ST7789 Init-Sequenz, Sleep/Wake, Command/Data, Window Set)
-- render.c (Tile-Buffer Double-Buffering, DMA-Ping-Pong, fill_rect, fill_gradient)
-- gradient.c (RGB565 Linear-Interpolation, Hintergrund-Verläufe)
-- Solid Color auf Display (Boot → blauer Bildschirm)
-- Gradient auf Display (vertikaler Farbverlauf)
-- Screenshot-Test gegen Referenzbild
+- ✓ display.c (ST7789 Init-Sequenz, Sleep/Wake, Command/Data, Window Set)
+- ✓ render.c (Tile-Buffer 240×16 Double-Buffering, Byte-Swap, fill_rect)
+- ✓ gradient.c (RGB565 Linear-Interpolation, vertikale/horizontale Verläufe)
+- ✓ libc.c (memset, memcpy, memcmp, strlen — kein newlib)
+- ✓ Gradient auf Display (vertikaler Blau→Violett-Verlauf, 57600 Pixel, 15 Tiles)
+- ✓ Screenshot-Test gegen Referenzbild (tests/ref/gradient.ppm, 0 Pixel Differenz)
+- ✓ Host-Tests: gradient_lerp Endpoints/Midpoint, gradient_fill_v Uniformität
+- Binary: 1148 Bytes Code + 15KB BSS (Tile-Buffer)
 
 ### Phase 3: Fonts + Watchface
 Ziel: Digitale Uhr mit Uhrzeit auf dem Display.

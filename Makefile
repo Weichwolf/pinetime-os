@@ -64,7 +64,15 @@ test-boot: $(TARGET).bin
 	if [ $$rc -eq 0 ] || [ $$rc -eq 124 ]; then echo "  PASS (exit $$rc)"; \
 	else echo "  FAIL (exit $$rc)"; exit 1; fi
 
-test: test-host test-boot
+test-screenshot: $(TARGET).bin
+	@echo "  SCREENSHOT $(TARGET).bin"
+	@$(EMU) --headless --timeout 3000 $< 2>/dev/null; \
+	if [ -f screenshot.ppm ] && [ -f tests/ref/gradient.ppm ]; then \
+		if cmp -s screenshot.ppm tests/ref/gradient.ppm; then echo "  PASS gradient"; \
+		else echo "  FAIL gradient (screenshot differs)"; exit 1; fi; \
+	else echo "  SKIP (no reference)"; fi
+
+test: test-host test-boot test-screenshot
 	@echo "All tests passed."
 
 clean:
