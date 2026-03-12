@@ -256,7 +256,7 @@ Ziel: Schön. RGB565 voll ausnutzen.
 - ✓ Watchface: Battery-Icon + BLE-Icon, HR-Screen: Heart-Icon, Steps-Screen: Steps-Icon
 - Binary: 27016 Bytes Code
 
-### Phase 9: Power + Polish
+### Phase 9: Power + Polish ✓
 Ziel: Produktionsreif. Sparsam. Robust.
 - ✓ Display Sleep (ST7789 Sleep-In + Backlight Off nach 15s Idle, Touch-IRQ als Wakeup)
 - ✓ WDT (Watchdog 5s, Reload im Event Loop, Run during Sleep)
