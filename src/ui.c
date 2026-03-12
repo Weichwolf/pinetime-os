@@ -50,6 +50,9 @@ extern void music_draw(uint16_t *buf, uint16_t y, uint16_t h);
 extern void music_init(void);
 extern void music_handle_gesture(uint8_t gesture);
 
+/* Watchface selection */
+extern void watchface_next_face(void);
+
 /* Gradient + font */
 extern void gradient_fill_v(uint16_t *buf, uint16_t w, uint16_t h,
                             uint16_t c_top, uint16_t c_bot,
@@ -164,6 +167,11 @@ void ui_handle_gesture(uint8_t gesture) {
             ui_switch(SCREEN_APP_LAUNCHER);
         else if (gesture == 1) /* SWIPE_DOWN */
             ui_switch(SCREEN_QUICK_SETTINGS);
+        else if (gesture == 3 || gesture == 4) { /* SWIPE_LEFT/RIGHT — cycle watchface */
+            watchface_next_face();
+            watchface_update();
+            screen_dirty = 1;
+        }
         break;
 
     case SCREEN_APP_LAUNCHER:

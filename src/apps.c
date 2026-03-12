@@ -26,6 +26,10 @@ extern void hr_sample(void);
 /* Backlight */
 extern void gpio_backlight_set(uint8_t level);
 
+/* Watchface */
+extern uint8_t watchface_get_face(void);
+extern void watchface_set_face(uint8_t id);
+
 #define W 240
 #define H 240
 #define WHITE 0xFFFF
@@ -134,6 +138,8 @@ static uint8_t brightness_level = 2;
 
 void settings_init(void) { }
 
+static const char *face_names[] = { "Digital", "Analog" };
+
 void settings_draw(uint16_t *buf, uint16_t y, uint16_t h) {
     gradient_fill_v(buf, W, h, SETTINGS_BG_TOP, SETTINGS_BG_BOT, y, H);
 
@@ -141,12 +147,14 @@ void settings_draw(uint16_t *buf, uint16_t y, uint16_t h) {
     int tw = font_measure_small(title);
     font_draw_small(buf, W, (W - tw) / 2, 30, y, h, title, WHITE);
 
-    /* Brightness label */
+    /* Brightness */
     font_draw_small(buf, W, 20, 80, y, h, "Brightness", GRAY);
-
-    /* Brightness value */
     char bstr[2] = { '0' + brightness_level, 0 };
     font_draw_small(buf, W, 200, 80, y, h, bstr, WHITE);
+
+    /* Watchface */
+    font_draw_small(buf, W, 20, 120, y, h, "Watchface", GRAY);
+    font_draw_small(buf, W, 160, 120, y, h, face_names[watchface_get_face()], WHITE);
 }
 
 void settings_brightness_up(void) {

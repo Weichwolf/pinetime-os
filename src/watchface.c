@@ -17,6 +17,29 @@ extern int font_draw_small(uint16_t *buf, uint16_t buf_w,
 extern int font_measure_big(const char *str);
 extern int font_measure_small(const char *str);
 
+/* Analog watchface */
+extern void watchface_analog_init(void);
+extern void watchface_analog_update(void);
+extern void watchface_analog_draw(uint16_t *buf, uint16_t y, uint16_t h);
+
+/* Watchface selection */
+#define WATCHFACE_DIGITAL 0
+#define WATCHFACE_ANALOG  1
+#define WATCHFACE_COUNT   2
+
+static uint8_t current_face;
+
+uint8_t watchface_get_face(void) { return current_face; }
+
+void watchface_set_face(uint8_t id) {
+    if (id >= WATCHFACE_COUNT) return;
+    current_face = id;
+}
+
+void watchface_next_face(void) {
+    current_face = (current_face + 1) % WATCHFACE_COUNT;
+}
+
 /* Gradient colors */
 #define COLOR_TOP   0x000F  /* dark blue */
 #define COLOR_BOT   0x4008  /* dark purple */
@@ -82,31 +105,36 @@ static void format_time(void) {
     }
 }
 
-/* Draw one tile of the watchface (called per tile by render_frame) */
-void watchface_draw_tile(uint16_t *buf, uint16_t y, uint16_t h) {
-    /* Background gradient */
+/* Digital watchface tile */
+static void watchface_digital_draw(uint16_t *buf, uint16_t y, uint16_t h) {
     gradient_fill_v(buf, DISPLAY_W, h, COLOR_TOP, COLOR_BOT, y, DISPLAY_H);
 
-    /* Time: centered vertically around y=80 */
     int time_w = font_measure_big(time_str);
     int time_x = (DISPLAY_W - time_w) / 2;
-    int time_y = 80;
-    font_draw_big(buf, DISPLAY_W, time_x, time_y, y, h, time_str, COLOR_TIME);
+    font_draw_big(buf, DISPLAY_W, time_x, 80, y, h, time_str, COLOR_TIME);
 
-    /* Date: centered below time, at y=140 */
     int date_w = font_measure_small(date_str);
     int date_x = (DISPLAY_W - date_w) / 2;
-    int date_y = 140;
-    font_draw_small(buf, DISPLAY_W, date_x, date_y, y, h, date_str, COLOR_DATE);
+    font_draw_small(buf, DISPLAY_W, date_x, 140, y, h, date_str, COLOR_DATE);
 
-    /* Battery: top-right corner */
     font_draw_small(buf, DISPLAY_W, 195, 5, y, h, bat_str, COLOR_BAT);
+}
+
+/* Dispatch to active watchface */
+void watchface_draw_tile(uint16_t *buf, uint16_t y, uint16_t h) {
+    if (current_face == WATCHFACE_ANALOG)
+        watchface_analog_draw(buf, y, h);
+    else
+        watchface_digital_draw(buf, y, h);
 }
 
 void watchface_update(void) {
     format_time();
+    if (current_face == WATCHFACE_ANALOG)
+        watchface_analog_update();
 }
 
 void watchface_init(void) {
     format_time();
+    watchface_analog_init();
 }

@@ -23,6 +23,10 @@ enum screen_id {
 #define SWIPE_RIGHT 4
 #define TAP         5
 
+/* Watchface selection state (mirrors watchface.c) */
+static uint8_t watchface_face;
+#define WATCHFACE_COUNT 2
+
 /* Simplified UI state machine (mirrors ui.c logic) */
 static uint8_t current_screen;
 static uint8_t prev_screen;
@@ -49,6 +53,8 @@ static void ui_handle(uint8_t g) {
     case SCREEN_WATCHFACE:
         if (g == SWIPE_UP) ui_switch(SCREEN_APP_LAUNCHER);
         else if (g == SWIPE_DOWN) ui_switch(SCREEN_QUICK_SETTINGS);
+        else if (g == SWIPE_LEFT || g == SWIPE_RIGHT)
+            watchface_face = (watchface_face + 1) % WATCHFACE_COUNT;
         break;
     case SCREEN_APP_LAUNCHER:
         if (g == SWIPE_DOWN) ui_switch(SCREEN_WATCHFACE);
@@ -64,7 +70,7 @@ static void ui_handle(uint8_t g) {
     }
 }
 
-static void reset(void) { current_screen = SCREEN_WATCHFACE; prev_screen = SCREEN_WATCHFACE; launcher_sel = 0; }
+static void reset(void) { current_screen = SCREEN_WATCHFACE; prev_screen = SCREEN_WATCHFACE; launcher_sel = 0; watchface_face = 0; }
 
 static void test_navigation_basic(void) {
     reset();
@@ -118,12 +124,19 @@ static void test_all_apps_accessible(void) {
     }
 }
 
-static void test_no_ops(void) {
+static void test_watchface_cycle(void) {
     reset();
+    assert(watchface_face == 0); /* Digital */
     ui_handle(SWIPE_LEFT);
     assert(current_screen == SCREEN_WATCHFACE);
+    assert(watchface_face == 1); /* Analog */
     ui_handle(SWIPE_RIGHT);
     assert(current_screen == SCREEN_WATCHFACE);
+    assert(watchface_face == 0); /* Back to Digital */
+}
+
+static void test_no_ops(void) {
+    reset();
     ui_handle(TAP);
     assert(current_screen == SCREEN_WATCHFACE);
 }
@@ -133,6 +146,7 @@ int main(void) {
     test_launcher_select();
     test_launcher_scroll_and_select();
     test_all_apps_accessible();
+    test_watchface_cycle();
     test_no_ops();
     printf("ui: all tests passed\n");
     return 0;

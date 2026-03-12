@@ -243,12 +243,17 @@ Ziel: Vollständige Companion-Integration.
 
 ### Phase 8: Watchfaces + Animationen
 Ziel: Schön. RGB565 voll ausnutzen.
-- Watchface Analog (Zeiger-Rendering, Anti-Aliased Linien)
-- Watchface mit Farbverlauf-Hintergrund (animiert, langsam wechselnd)
+- ✓ watchface_analog.c (Analog-Uhr: Sin/Cos-Tabelle 60×1024, Anti-Aliased Linien, Xiaolin Wu)
+- ✓ Stunden-/Minuten-/Sekundenzeiger (60/90/100px, Weiß/Weiß/Rot, Dicke 2/1/0)
+- ✓ 12 Stundenmarkierungen (größer bei 12/3/6/9), Zentral-Punkt, Datum+Batterie
+- ✓ watchface.c als Dispatcher: Digital/Analog per watchface_set_face/watchface_next_face
+- ✓ Swipe Left/Right auf Watchface → Watchface-Wechsel (ui.c)
+- ✓ Watchface-Auswahl in Settings angezeigt (apps.c)
+- ✓ Host-Test: Watchface-Cycling (test_ui.c)
 - Screen-Transitions (Slide-Animation bei Swipe, ~10 Frames)
 - Smooth Scrolling in Listen (Notifications, Settings)
-- Watchface-Auswahl in Settings
 - Icon-Set (Batterie, BLE, HR, Steps, Wetter — als 4-bit Alpha Sprites)
+- Binary: 25660 Bytes Code
 
 ### Phase 9: Power + Polish
 Ziel: Produktionsreif. Sparsam. Robust.
