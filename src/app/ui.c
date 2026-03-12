@@ -194,13 +194,14 @@ static int launcher_tap_index(uint16_t tx, uint16_t ty) {
 /* --- HR View (5-page health dashboard) --- */
 extern void hrview_draw(uint16_t *buf, uint16_t y, uint16_t h);
 extern void hrview_init(void);
+extern void hrview_exit(void);
 extern void hrview_handle_gesture(uint8_t gesture);
 
 /* --- Screen Table --- */
 static const screen_t screens[] = {
     [SCREEN_WATCHFACE]      = { watchface_draw_tile, watchface_init,    0 },
     [SCREEN_APP_LAUNCHER]   = { launcher_draw,       launcher_init,     0 },
-    [SCREEN_HRVIEW]         = { hrview_draw,          hrview_init,      0 },
+    [SCREEN_HRVIEW]         = { hrview_draw,          hrview_init,      hrview_exit },
     [SCREEN_NOTIFICATIONS]  = { notify_draw,          notify_init,       0 },
     [SCREEN_STEPS]          = { steps_draw,           steps_init,        0 },
     [SCREEN_HEARTRATE]      = { hr_screen_draw,       hr_screen_init,    hr_screen_exit },

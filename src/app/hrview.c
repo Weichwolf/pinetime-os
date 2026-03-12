@@ -18,6 +18,7 @@ extern int font_measure_small(const char *str);
 /* HR data */
 extern uint8_t hr_get_bpm(void);
 extern uint8_t hr_is_enabled(void);
+extern void hr_set_continuous(uint8_t on);
 extern const uint32_t *hr_ppg_ring(void);
 extern uint8_t hr_ppg_ring_idx(void);
 extern const uint16_t *hr_rr_buf(void);
@@ -602,7 +603,8 @@ static void draw_hrv(uint16_t *buf, uint16_t y, uint16_t h) {
 /* Public API                                                       */
 /* ================================================================ */
 
-void hrview_init(void) { page = 0; }
+void hrview_init(void) { page = 0; hr_set_continuous(1); }
+void hrview_exit(void) { hr_set_continuous(0); }
 
 void hrview_draw(uint16_t *buf, uint16_t y, uint16_t h) {
     switch (page) {

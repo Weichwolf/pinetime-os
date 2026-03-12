@@ -183,6 +183,7 @@ int main(void) {
                 } else {
                     uint8_t scr = ui_current_screen();
                     if (scr == 0) { watchface_update(); ui_mark_dirty(); }
+                    else if (scr == 2) { ui_mark_dirty(); } /* SCREEN_HRVIEW */
                     else if (scr == 5) { hr_screen_update(); ui_mark_dirty(); } /* SCREEN_HEARTRATE */
                 }
             }
@@ -200,8 +201,6 @@ int main(void) {
                 idle_seconds = 0;
             } else if (scr == 4) { /* SCREEN_STEPS — live update */
                 steps_update();
-                ui_mark_dirty();
-            } else if (scr == 2) { /* SCREEN_HRVIEW — live update */
                 ui_mark_dirty();
             }
             ble_handle();

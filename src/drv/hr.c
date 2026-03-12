@@ -19,6 +19,7 @@ extern int i2c_write_read(uint8_t addr, const uint8_t *tx, uint32_t tx_len,
 static uint8_t hr_enabled;
 static uint32_t ppg_value;
 static uint8_t hr_bpm;
+static uint8_t hr_continuous; /* Force sensor on (HR View active) */
 
 /* Duty-cycle state */
 enum hr_state { HR_SLEEPING, HR_MEASURING };
@@ -139,9 +140,16 @@ void hr_sample(void) {
             bpm_hist_write++;
             if (bpm_hist_count < BPM_HIST_SIZE) bpm_hist_count++;
 
-            sensor_off();
-            state = HR_SLEEPING;
-            pause_countdown = HR_PAUSE_SEC;
+            if (hr_continuous) {
+                /* Restart immediately — keep sensor on, reset peak state */
+                ppg_samples = 0;
+                peak_count = 0;
+                prev_peak_sample = 0;
+            } else {
+                sensor_off();
+                state = HR_SLEEPING;
+                pause_countdown = HR_PAUSE_SEC;
+            }
         }
     }
 
@@ -151,6 +159,11 @@ void hr_sample(void) {
 
 /* Called at 1Hz from RTC tick */
 void hr_tick(void) {
+    if (hr_continuous) {
+        /* Keep sensor running, no timeout */
+        if (!hr_enabled) start_measurement();
+        return;
+    }
     if (state == HR_SLEEPING) {
         if (pause_countdown > 0)
             pause_countdown--;
@@ -169,6 +182,11 @@ void hr_tick(void) {
 uint8_t hr_get_bpm(void) { return hr_bpm; }
 uint32_t hr_get_ppg(void) { return ppg_value; }
 uint8_t hr_is_enabled(void) { return hr_enabled; }
+
+void hr_set_continuous(uint8_t on) {
+    hr_continuous = on;
+    if (on && !hr_enabled) start_measurement();
+}
 
 /* Visualization accessors */
 const uint32_t *hr_ppg_ring(void) { return ppg_ring; }
