@@ -80,35 +80,115 @@ extern int font_measure_small(const char *str);
 /* Render API */
 extern void render_frame(void (*draw_tile)(uint16_t *buf, uint16_t y, uint16_t h));
 
-/* --- App Launcher --- */
-#define LAUNCHER_ITEM_COUNT 8
-static const char *launcher_items[] = {
-    "Notifications", "Steps", "Heart Rate", "Music",
-    "Paddle", "Paint", "Flashlight", "Settings"
+/* Touch coordinates for TAP */
+extern uint16_t touch_x(void);
+extern uint16_t touch_y(void);
+
+/* Launcher icons */
+typedef void (*icon_draw_fn)(uint16_t *buf, uint16_t buf_w,
+                             int x, int y, int tile_y, int tile_h, uint16_t color);
+extern void icon_bell(uint16_t *buf, uint16_t buf_w,
+                      int x, int y, int tile_y, int tile_h, uint16_t color);
+extern void icon_steps(uint16_t *buf, uint16_t buf_w,
+                       int x, int y, int tile_y, int tile_h, uint16_t color);
+extern void icon_heart(uint16_t *buf, uint16_t buf_w,
+                       int x, int y, int tile_y, int tile_h, uint16_t color);
+extern void icon_music(uint16_t *buf, uint16_t buf_w,
+                       int x, int y, int tile_y, int tile_h, uint16_t color);
+extern void icon_paddle(uint16_t *buf, uint16_t buf_w,
+                        int x, int y, int tile_y, int tile_h, uint16_t color);
+extern void icon_paint(uint16_t *buf, uint16_t buf_w,
+                       int x, int y, int tile_y, int tile_h, uint16_t color);
+extern void icon_flash(uint16_t *buf, uint16_t buf_w,
+                       int x, int y, int tile_y, int tile_h, uint16_t color);
+extern void icon_gear(uint16_t *buf, uint16_t buf_w,
+                      int x, int y, int tile_y, int tile_h, uint16_t color);
+
+/* --- App Launcher: 3×2 Icon Grid with Paging --- */
+#define LAUNCHER_COLS       3
+#define LAUNCHER_ROWS       2
+#define LAUNCHER_PER_PAGE   (LAUNCHER_COLS * LAUNCHER_ROWS)
+#define LAUNCHER_APP_COUNT  8
+
+typedef struct {
+    const char *label;
+    icon_draw_fn icon;
+    uint16_t color;
+    uint8_t screen;
+} launcher_app_t;
+
+static const launcher_app_t launcher_apps[] = {
+    { "Notify",  icon_bell,   0x07FF, SCREEN_NOTIFICATIONS },
+    { "Steps",   icon_steps,  0x07E0, SCREEN_STEPS },
+    { "HR",      icon_heart,  0xF800, SCREEN_HEARTRATE },
+    { "Music",   icon_music,  0xFD20, SCREEN_MUSIC },
+    { "Paddle",  icon_paddle, 0x07FF, SCREEN_PADDLE },
+    { "Paint",   icon_paint,  0xF81F, SCREEN_PAINT },
+    { "Flash",   icon_flash,  0xFFE0, SCREEN_FLASHLIGHT },
+    { "Setup",   icon_gear,   0xBDF7, SCREEN_SETTINGS },
 };
-static const uint8_t launcher_targets[] = {
-    SCREEN_NOTIFICATIONS, SCREEN_STEPS, SCREEN_HEARTRATE,
-    SCREEN_MUSIC, SCREEN_PADDLE, SCREEN_PAINT, SCREEN_FLASHLIGHT, SCREEN_SETTINGS
-};
-static uint8_t launcher_sel;
+
+static uint8_t launcher_page;
+#define LAUNCHER_PAGES ((LAUNCHER_APP_COUNT + LAUNCHER_PER_PAGE - 1) / LAUNCHER_PER_PAGE)
+
+/* Grid layout: 3 cols × 2 rows, 80×100 cells, 20px top margin */
+#define GRID_X0     0
+#define GRID_Y0     20
+#define CELL_W      80
+#define CELL_H      100
+#define ICON_SIZE   20
 
 static void launcher_draw(uint16_t *buf, uint16_t y, uint16_t h) {
     gradient_fill_v(buf, 240, h, 0x0208, 0x2000, y, 240);
 
-    const char *title = "Apps";
-    int tw = font_measure_small(title);
-    font_draw_small(buf, 240, (240 - tw) / 2, 15, y, h, title, 0xFFFF);
+    uint8_t base = launcher_page * LAUNCHER_PER_PAGE;
+    for (int i = 0; i < LAUNCHER_PER_PAGE; i++) {
+        uint8_t idx = base + i;
+        if (idx >= LAUNCHER_APP_COUNT) break;
+        const launcher_app_t *app = &launcher_apps[idx];
 
-    for (int i = 0; i < LAUNCHER_ITEM_COUNT; i++) {
-        uint16_t color = (i == launcher_sel) ? 0x07FF : 0xBDF7; /* cyan if selected */
-        int iy = 50 + i * 30;
-        font_draw_small(buf, 240, 30, iy, y, h, launcher_items[i], color);
-        if (i == launcher_sel)
-            font_draw_small(buf, 240, 10, iy, y, h, ">", color);
+        int col = i % LAUNCHER_COLS;
+        int row = i / LAUNCHER_COLS;
+        int cx = GRID_X0 + col * CELL_W + CELL_W / 2;
+        int cy = GRID_Y0 + row * CELL_H + 30;
+
+        /* Icon centered in cell */
+        app->icon(buf, 240, cx - ICON_SIZE / 2, cy, y, h, app->color);
+
+        /* Label below icon */
+        int lw = font_measure_small(app->label);
+        font_draw_small(buf, 240, cx - lw / 2, cy + ICON_SIZE + 6, y, h,
+                        app->label, 0xBDF7);
+    }
+
+    /* Page indicator dots */
+    if (LAUNCHER_PAGES > 1) {
+        int dx = 240 / 2 - (LAUNCHER_PAGES * 6) / 2;
+        for (int p = 0; p < LAUNCHER_PAGES; p++) {
+            uint16_t dc = (p == launcher_page) ? 0xFFFF : 0x4208;
+            /* 4×4 dot */
+            for (int dy = 0; dy < 4; dy++) {
+                int sy = 230 + dy - (int)y;
+                if (sy < 0 || sy >= (int)h) continue;
+                for (int ddx = 0; ddx < 4; ddx++)
+                    buf[sy * 240 + dx + p * 10 + ddx] = dc;
+            }
+        }
     }
 }
 
-static void launcher_init(void) { launcher_sel = 0; }
+static void launcher_init(void) { launcher_page = 0; }
+
+/* Map TAP coordinates to app index, -1 if none */
+static int launcher_tap_index(uint16_t tx, uint16_t ty) {
+    if (ty < GRID_Y0 || ty >= GRID_Y0 + LAUNCHER_ROWS * CELL_H) return -1;
+    int col = (tx - GRID_X0) / CELL_W;
+    int row = (ty - GRID_Y0) / CELL_H;
+    if (col < 0 || col >= LAUNCHER_COLS || row < 0 || row >= LAUNCHER_ROWS) return -1;
+    int idx = launcher_page * LAUNCHER_PER_PAGE + row * LAUNCHER_COLS + col;
+    if (idx >= LAUNCHER_APP_COUNT) return -1;
+    return idx;
+}
 
 /* --- Quick Settings --- */
 extern void settings_brightness_up(void);
@@ -222,8 +302,10 @@ void ui_handle_gesture(uint8_t gesture) {
         if (gesture == 2) /* SWIPE_UP */
             ui_switch_dir(SCREEN_APP_LAUNCHER, 1);
         else if (gesture == 1) /* SWIPE_DOWN */
-            ui_switch_dir(SCREEN_QUICK_SETTINGS, -1);
-        else if (gesture == 3 || gesture == 4) { /* SWIPE_LEFT/RIGHT — cycle watchface */
+            ui_switch_dir(SCREEN_NOTIFICATIONS, -1);
+        else if (gesture == 4) /* SWIPE_RIGHT */
+            ui_switch_dir(SCREEN_QUICK_SETTINGS, 1);
+        else if (gesture == 3) { /* SWIPE_LEFT — cycle watchface */
             watchface_next_face();
             watchface_update();
             flash_save_settings();
@@ -234,27 +316,25 @@ void ui_handle_gesture(uint8_t gesture) {
     case SCREEN_APP_LAUNCHER:
         if (gesture == 1) /* SWIPE_DOWN — back to watchface */
             ui_switch_dir(SCREEN_WATCHFACE, -1);
-        else if (gesture == 2) { /* SWIPE_UP — scroll down */
-            if (launcher_sel < LAUNCHER_ITEM_COUNT - 1) {
-                launcher_sel++;
+        else if (gesture == 2) { /* SWIPE_UP — next page */
+            if (launcher_page < LAUNCHER_PAGES - 1) {
+                launcher_page++;
                 screen_dirty = 1;
             }
-        } else if (gesture == 5) { /* TAP — select */
-            ui_switch(launcher_targets[launcher_sel]);
-        } else if (gesture == 3) { /* SWIPE_LEFT — prev item */
-            if (launcher_sel > 0) { launcher_sel--; screen_dirty = 1; }
-        } else if (gesture == 4) { /* SWIPE_RIGHT — next item */
-            if (launcher_sel < LAUNCHER_ITEM_COUNT - 1) { launcher_sel++; screen_dirty = 1; }
+        } else if (gesture == 5) { /* TAP — select by coordinates */
+            int idx = launcher_tap_index(touch_x(), touch_y());
+            if (idx >= 0)
+                ui_switch(launcher_apps[idx].screen);
         }
         break;
 
     case SCREEN_QUICK_SETTINGS:
-        if (gesture == 2) /* SWIPE_UP */
-            ui_switch_dir(SCREEN_WATCHFACE, 1);
-        else if (gesture == 4) { /* SWIPE_RIGHT */
+        if (gesture == 3) /* SWIPE_LEFT — back to watchface */
+            ui_switch_dir(SCREEN_WATCHFACE, -1);
+        else if (gesture == 2) { /* SWIPE_UP */
             settings_brightness_up();
             screen_dirty = 1;
-        } else if (gesture == 3) { /* SWIPE_LEFT */
+        } else if (gesture == 1) { /* SWIPE_DOWN */
             settings_brightness_down();
             screen_dirty = 1;
         }
@@ -288,9 +368,16 @@ void ui_handle_gesture(uint8_t gesture) {
         break;
 
     case SCREEN_NOTIFICATIONS:
-        if (gesture == 1) /* SWIPE_DOWN = back */
-            ui_back();
-        else if (gesture == 2) { /* SWIPE_UP = scroll down */
+        if (gesture == 1 && prev_screen == SCREEN_APP_LAUNCHER) {
+            ui_back(); /* SWIPE_DOWN = back to launcher */
+        } else if (gesture == 2) {
+            if (prev_screen == SCREEN_WATCHFACE)
+                ui_switch_dir(SCREEN_WATCHFACE, 1); /* SWIPE_UP = back to watchface */
+            else {
+                notify_scroll_down();
+                screen_dirty = 1;
+            }
+        } else if (gesture == 1) { /* SWIPE_DOWN = scroll down */
             notify_scroll_down();
             screen_dirty = 1;
         } else if (gesture == 3 || gesture == 4) { /* SWIPE_LEFT/RIGHT = scroll up */

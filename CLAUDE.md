@@ -284,18 +284,18 @@ Ziel: Produktionsreif. Sparsam. Robust.
 Ziel: Launcher, Settings, Navigation wie InfiniTime. Icons statt Text.
 
 **Navigation (InfiniTime-Referenz):**
-- Watchface → Swipe Up → App-Launcher
-- Watchface → Swipe Down → Notifications
-- Watchface → Swipe Right → Quick Settings
-- Watchface → Swipe Left/Right → Watchface-Wechsel (bleibt)
+- ✓ Watchface → Swipe Up → App-Launcher
+- ✓ Watchface → Swipe Down → Notifications
+- ✓ Watchface → Swipe Right → Quick Settings
+- ✓ Watchface → Swipe Left → Watchface-Wechsel
 
-**App-Launcher (aktuell: Textliste mit Cursor):**
-- 3×2 Icon-Grid pro Seite (6 Apps/Seite)
-- Prozedurale Icons pro App (wie icons.c — Battery, Heart, Steps existieren bereits)
-- Neue Icons: Music (Note), Flashlight (Blitz), Paddle (Schläger), Paint (Pinsel), Notifications (Glocke), Settings (Zahnrad)
-- Swipe Up/Down = Seitenwechsel (Page-by-Page, nicht Einzel-Scroll)
-- Tap = App starten (Touch-Koordinaten → Grid-Position berechnen)
-- Seiten-Indikator (Punkte)
+**App-Launcher:**
+- ✓ 3×2 Icon-Grid pro Seite (6 Apps/Seite, 2 Seiten)
+- ✓ Prozedurale Icons: Bell, Steps, Heart, Music, Paddle, Paint, Flash, Gear (20×20px)
+- ✓ Swipe Up/Down = Seitenwechsel (Page-by-Page)
+- ✓ Tap = App starten (Touch-Koordinaten → Grid-Position)
+- ✓ Seiten-Indikator (Punkte)
+- ✓ Host-Tests: Navigation, Paging, Tap-Selektion (6 Testfälle)
 
 **Quick Settings (aktuell: nur Brightness-Text):**
 - Swipe Right vom Watchface (aktuell Swipe Down → ändern)
