@@ -79,7 +79,7 @@ static void test_mtu_exchange(void) {
     ble_services_handle_att(req, 3, resp, &resp_len);
     assert(resp_len == 3);
     assert(resp[0] == 0x03);
-    assert((resp[1] | (resp[2] << 8)) == 64);
+    assert((resp[1] | (resp[2] << 8)) == 33);
 }
 
 static void test_discover_services(void) {

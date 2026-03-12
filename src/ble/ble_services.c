@@ -250,7 +250,7 @@ void ble_services_handle_att(const uint8_t *data, uint16_t len,
         if (len < 3) break;
         uint16_t client_mtu = data[1] | (data[2] << 8);
         if (client_mtu < 23) client_mtu = 23;
-        att_mtu = client_mtu < 64 ? client_mtu : 64;
+        att_mtu = client_mtu < 33 ? client_mtu : 33; /* 33 = MAXLEN(37) - L2CAP(4) */
         resp[0] = ATT_MTU_RSP;
         put16(&resp[1], att_mtu);
         *resp_len = 3;

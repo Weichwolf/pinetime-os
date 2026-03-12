@@ -25,6 +25,9 @@ extern void icon_bluetooth(uint16_t *buf, uint16_t buf_w,
                            int x, int y, int tile_y, int tile_h,
                            uint16_t color);
 
+/* BLE */
+extern uint8_t ble_is_connected(void);
+
 /* Performance */
 extern uint32_t render_get_frame_us(void);
 
@@ -132,8 +135,9 @@ static void watchface_digital_draw(uint16_t *buf, uint16_t y, uint16_t h) {
     icon_battery(buf, DISPLAY_W, 175, 5, y, h, battery_percent(), COLOR_BAT);
     font_draw_small(buf, DISPLAY_W, 195, 5, y, h, bat_str, COLOR_BAT);
 
-    /* BLE icon top-left */
-    icon_bluetooth(buf, DISPLAY_W, 5, 5, y, h, 0x07FF); /* cyan */
+    /* BLE icon top-left (only when connected) */
+    if (ble_is_connected())
+        icon_bluetooth(buf, DISPLAY_W, 5, 5, y, h, 0x07FF); /* cyan */
 
     /* Frame time (bottom-left, dim) */
     uint32_t us = render_get_frame_us();

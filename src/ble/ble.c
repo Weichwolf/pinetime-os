@@ -101,6 +101,9 @@ static uint8_t notify_handle_hi, notify_handle_lo;
 static uint8_t notify_data[20];
 static uint8_t notify_len;
 
+/* Pending TX response from previous event (ATT/LL) */
+static uint8_t tx_data_ready;
+
 /* Channel frequency mapping */
 static uint8_t ble_ch_to_freq(uint8_t ch) {
     if (ch == 37) return 2;
@@ -251,6 +254,7 @@ static void adv_tx(void) {
             conn_nesn = 0;
             conn_event_count = 0;
             remap_channels();
+            tx_data_ready = 0;
             ble_state = BLE_CONNECTED;
 
             /* Disable radio, will switch to data channel */
@@ -275,11 +279,12 @@ static void conn_event(void) {
     radio_set_conn_access_addr();
     radio_set_channel(ch);
 
-    /* Prepare empty ACK or notification */
-    tx_buf[0] = 0x01 | (conn_nesn << 2) | (conn_sn << 3); /* LLID=01 (empty/data), NESN, SN */
-    tx_buf[1] = 0; /* Length */
-
-    if (pending_notify) {
+    /* Send queued response from previous event, or empty ACK */
+    if (tx_data_ready) {
+        /* Preserve prepared response, just update SN/NESN bits */
+        tx_buf[0] = (tx_buf[0] & ~0x0C) | (conn_nesn << 2) | (conn_sn << 3);
+        tx_data_ready = 0;
+    } else if (pending_notify) {
         /* L2CAP + ATT Notification */
         uint16_t l2cap_len = 3 + notify_len; /* opcode + handle + data */
         tx_buf[0] = 0x02 | (conn_nesn << 2) | (conn_sn << 3); /* LLID=10 (L2CAP start) */
@@ -293,6 +298,9 @@ static void conn_event(void) {
         tx_buf[8] = notify_handle_hi;
         for (int i = 0; i < notify_len; i++) tx_buf[9 + i] = notify_data[i];
         pending_notify = 0;
+    } else {
+        tx_buf[0] = 0x01 | (conn_nesn << 2) | (conn_sn << 3); /* Empty PDU */
+        tx_buf[1] = 0;
     }
 
     RADIO_PACKETPTR = (uint32_t)tx_buf;
@@ -341,24 +349,27 @@ static void conn_event(void) {
                     tx_buf[5] = 0xFF;  /* Company ID high */
                     tx_buf[6] = 0x01;  /* Sub-version low */
                     tx_buf[7] = 0x00;  /* Sub-version high */
-                    /* Will be sent next event */
+                    tx_data_ready = 1;
                 } else if (opcode == 0x08) {
                     /* LL_FEATURE_REQ — respond with empty features */
                     tx_buf[0] = 0x03 | (conn_nesn << 2) | (conn_sn << 3);
                     tx_buf[1] = 9;
                     tx_buf[2] = 0x09; /* LL_FEATURE_RSP */
                     for (int i = 0; i < 8; i++) tx_buf[3 + i] = 0;
+                    tx_data_ready = 1;
                 } else if (opcode == 0x12) {
                     /* LL_PING_REQ → LL_PING_RSP */
                     tx_buf[0] = 0x03 | (conn_nesn << 2) | (conn_sn << 3);
                     tx_buf[1] = 1;
                     tx_buf[2] = 0x13;
+                    tx_data_ready = 1;
                 } else if (opcode == 0x16) {
                     /* LL_PHY_REQ → LL_UNKNOWN_RSP */
                     tx_buf[0] = 0x03 | (conn_nesn << 2) | (conn_sn << 3);
                     tx_buf[1] = 2;
                     tx_buf[2] = 0x07; /* LL_UNKNOWN_RSP */
                     tx_buf[3] = opcode;
+                    tx_data_ready = 1;
                 }
             } else if ((llid == 0x01 || llid == 0x02) && len >= 4) {
                 /* L2CAP data — extract ATT */
@@ -366,7 +377,7 @@ static void conn_event(void) {
                 uint16_t cid = rx_buf[4] | (rx_buf[5] << 8);
                 if (cid == 0x0004 && l2cap_len > 0) {
                     /* ATT */
-                    uint8_t att_resp[32];
+                    uint8_t att_resp[36];
                     uint16_t att_resp_len = 0;
                     ble_services_handle_att(&rx_buf[6], l2cap_len, att_resp, &att_resp_len);
                     if (att_resp_len > 0) {
@@ -378,6 +389,7 @@ static void conn_event(void) {
                         tx_buf[4] = 0x04; /* CID: ATT */
                         tx_buf[5] = 0x00;
                         for (int i = 0; i < att_resp_len; i++) tx_buf[6 + i] = att_resp[i];
+                        tx_data_ready = 1;
                     }
                 }
             }
