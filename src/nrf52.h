@@ -321,6 +321,7 @@
 #define PIN_TOUCH_RST       10
 #define PIN_TOUCH_IRQ       28
 #define PIN_SPI_FLASH_CS    5
+#define PIN_ACCEL_IRQ       8
 
 /* --- Inline helpers --- */
 static inline void __WFE(void) { __asm volatile("wfe"); }

@@ -83,7 +83,10 @@ uint16_t touch_x(void) { return last_x; }
 uint16_t touch_y(void) { return last_y; }
 uint8_t touch_active(void) { return touched; }
 
-/* GPIOTE IRQ handler — sets touch event flag */
+/* Accel wrist-wake */
+extern void accel_set_wrist_wake(void);
+
+/* GPIOTE IRQ handler — touch (ch0) and accel (ch1) */
 extern volatile uint32_t pending_events;
 #define EV_TOUCH (1 << 1)
 
@@ -91,6 +94,12 @@ void GPIOTE_IRQHandler(void) {
     if (GPIOTE_EVENTS_IN(0)) {
         GPIOTE_EVENTS_IN(0) = 0;
         pending_events |= EV_TOUCH;
+        __SEV();
+    }
+    if (GPIOTE_EVENTS_IN(1)) {
+        GPIOTE_EVENTS_IN(1) = 0;
+        accel_set_wrist_wake();
+        pending_events |= EV_TOUCH; /* Reuse touch event to trigger wake */
         __SEV();
     }
 }

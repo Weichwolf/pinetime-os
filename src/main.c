@@ -18,6 +18,7 @@ extern void watchface_init(void);
 extern void watchface_update(void);
 extern void touch_init(void);
 extern void accel_init(void);
+extern uint8_t accel_wrist_woke(void);
 extern void hr_init(void);
 extern void notify_init(void);
 extern void music_init(void);
@@ -126,6 +127,12 @@ int main(void) {
                 if (gesture)
                     ui_handle_gesture(gesture);
             }
+        }
+
+        /* Wrist-wake: accel interrupt wakes display */
+        if (accel_wrist_woke() && display_asleep) {
+            idle_seconds = 0;
+            wake_up();
         }
 
         if (rtc_tick_pending()) {
