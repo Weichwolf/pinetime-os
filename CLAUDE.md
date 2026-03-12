@@ -1,0 +1,259 @@
+# PineTime OS
+
+Bare-Metal-Betriebssystem für PineTime Smartwatch. Ersetzt InfiniTime: gleicher Funktionsumfang, kleiner, sparsamer, schöner.
+
+## Hardware
+
+PineTime: nRF52832 (ARM Cortex-M4F @ 64MHz), 64KB SRAM, 512KB Flash, 4MB ext. SPI NOR.
+Display: ST7789 240×240 RGB565 SPI. Touch: CST816S I2C. HR: HRS3300 I2C. Accel: BMA421 I2C.
+
+**Kein Framebuffer im RAM** — 240×240×2 = 112KB > 64KB SRAM. Tile-Rendering zwingend.
+
+## Ziele
+
+- **Kompakt**: Kein RTOS, kein LVGL, kein NimBLE-Monolith. Jedes Byte rechtfertigt sich.
+- **Sparsam**: Cooperative Sleep, aggressive Idle-Modi, kein Polling. CPU schläft wenn nichts ansteht.
+- **Schön**: RGB565 voll nutzen — Farbverläufe, Anti-Aliased Fonts, Animationen, weiche Übergänge.
+
+## Architektur
+
+```
+pinetime-os/
+├── src/
+│   ├── startup.s          # Vector Table, Reset Handler, BSS/Data Init
+│   ├── main.c             # Event Loop, Sleep/Wake, Peripheral Init
+│   ├── nrf52.h            # nRF52832 Register Map (MMIO-Konstanten)
+│   ├── clock.c            # HFCLK/LFCLK Setup, RTC
+│   ├── gpio.c             # GPIO, Button, Backlight PWM
+│   ├── spi.c              # SPIM + EasyDMA (Display, ext. Flash)
+│   ├── i2c.c              # TWIM + EasyDMA (Touch, HR, Accel)
+│   ├── display.c          # ST7789 Init/Sleep/Wake, Command/Data
+│   ├── render.c           # Tile-Renderer (240×N Strips, Double-Buffer)
+│   ├── font.c             # Anti-Aliased Bitmap Fonts (4-bit Alpha)
+│   ├── gradient.c         # RGB565 Farbverläufe, Interpolation
+│   ├── touch.c            # CST816S Gesten-Erkennung
+│   ├── hr.c               # HRS3300 PPG-Messung
+│   ├── accel.c            # BMA421 Steps, Wrist-Wake
+│   ├── flash.c            # Ext. SPI NOR (Settings, Logs)
+│   ├── rtc.c              # Zeitverwaltung (UNIX-Epoch, Timezone)
+│   ├── ui.c               # Screen State Machine, Transitions
+│   ├── watchface.c        # Digitale Uhr mit Gradient-Hintergrund
+│   ├── apps.c             # Timer, Stopwatch, Alarm, HR-Anzeige, Steps
+│   ├── notify.c           # Notification Queue + Anzeige
+│   ├── music.c            # Music Control Screen
+│   ├── settings.c         # Einstellungen (Brightness, Watchface, Wake)
+│   ├── battery.c          # SAADC Batteriemessung
+│   ├── ble.c              # Minimaler BLE-Stack (ADV + GATT Server)
+│   └── ble_services.c     # CTS, ANS, Music, HR, Battery, DIS
+├── fonts/                 # Font-Daten (generiert, .c/.h)
+├── link.ld                # Linker Script (512K Flash, 64K SRAM)
+├── Makefile               # arm-none-eabi-gcc, -Os -flto
+└── CMakeLists.txt         # Optional (Makefile ist primär)
+```
+
+## Display-Rendering
+
+**Tile-Renderer**: Bildschirm in horizontale Strips (240×16px = 7680 Bytes) zerlegen.
+Double-Buffer: Strip N per DMA an SPI senden, währenddessen Strip N+1 CPU-seitig rendern.
+15 Strips = 1 Frame. Bei 8MHz SPI: ~28ms pro Frame → 35 FPS theoretisch.
+
+```
+Tile-Buffer A [240×16×2 = 7680B]  ←── CPU rendert
+Tile-Buffer B [240×16×2 = 7680B]  ←── DMA sendet an SPI
+                                       (Ping-Pong)
+```
+
+RAM-Budget: 2×7680 = 15360B Tile-Buffer + ~16KB Stack + ~16KB Heap/State ≈ 48KB von 64KB.
+
+**Anti-Aliased Fonts**: 4-bit Alpha pro Pixel, in Flash gespeichert. Beim Rendern: Alpha-Blending gegen Hintergrund-Farbe im Tile-Buffer. Große Ziffern für Watchface (48px+), kleine für UI (16px).
+
+**Gradients**: Linear/Radial, berechnet pro Tile-Zeile. RGB565-Interpolation: R5, G6, B5 getrennt interpolieren, zusammensetzen.
+
+## Event-Modell
+
+Cooperative Main Loop mit WFE/WFI:
+
+```c
+while (1) {
+    uint32_t events = pending_events;
+    pending_events = 0;
+    if (events & EV_TICK)    rtc_tick();
+    if (events & EV_TOUCH)   touch_handle();
+    if (events & EV_BUTTON)  button_handle();
+    if (events & EV_BLE)     ble_handle();
+    if (events & EV_RENDER)  render_frame();
+    if (!pending_events)     __WFE();
+}
+```
+
+Interrupts setzen `pending_events` Bits + `__SEV()`. Kein Polling, kein Scheduler-Overhead.
+
+## BLE-Strategie
+
+Minimaler eigener Stack direkt auf nRF52 RADIO:
+- Advertiser (ADV_IND mit Scan Response)
+- Single Connection (Peripheral Role)
+- GATT Server mit ATT-Protokoll
+- Services: CTS (Zeit), ANS (Notifications), Music, HR, Battery, DIS
+
+Kein NimBLE, kein SoftDevice. Direkter RADIO-Zugriff. Der Emulator (pinetime-emu) emuliert den RADIO bereits korrekt — gleicher Code läuft auf Hardware und im Emulator.
+
+## Stil
+
+- C (kein C++). `static` für Modul-Scope. Keine dynamische Allokation nach Init.
+- MMIO via `volatile uint32_t*`. Keine HAL-Wrapper-Objekte.
+- Kompakte Datenstrukturen. Bitfields wo sinnvoll.
+- Jede Datei ist ein Modul mit `xxx_init()`, internem State, minimaler API.
+- Kommentare nur für Warum. Register-Referenzen als Kommentar bei Magic Numbers.
+
+## Build
+
+```bash
+make                    # → pinetime-os.bin (flat binary für Emulator)
+make flash              # Via SWD (optional, für echte Hardware)
+```
+
+Test im Emulator:
+```bash
+~/Git/pinetime-emu/build/pinetime-emu ~/Git/pinetime-os/pinetime-os.bin
+~/Git/pinetime-emu/build/pinetime-emu --companion ~/Git/pinetime-os/pinetime-os.bin  # Mit BLE-Host (Zeit-Sync, Notifications, Musik)
+```
+
+## Tests
+
+Der Emulator ist das Testbed. Das OS testet den Emulator, der Emulator testet das OS.
+
+```bash
+make test                # Alle Tests
+```
+
+**Schichten:**
+
+| Schicht | Was | Wie | Wo läuft |
+|---------|-----|-----|----------|
+| Host Unit-Tests | Pure-C-Logik (Gradient, Zeit-Format, Font-Metrics, UI State) | gcc auf Host, assert() | Linux nativ |
+| Boot-Test | Firmware startet, Display wird initialisiert | `pinetime-emu --headless --timeout 3000` exit code | Emulator |
+| Screenshot-Test | Watchface korrekt gerendert | PPM-Output gegen Referenzbild (Pixel-Diff) | Emulator |
+| Peripheral-Tests | GPIO, SPI, I2C, Timer, RTC einzeln | Kleine .bin mit BKPT-Terminierung (R0=0 PASS) | Emulator |
+| BLE-Test | GATT-Services antworten korrekt | `--companion` Mode, Sync-Vollständigkeit prüfen | Emulator |
+| Integrations-Test | Touch → Screen-Wechsel, Notification-Anzeige | Emulator mit Input-Injection (TODO) | Emulator |
+
+**Konvention**: ARM-Tests terminieren via `BKPT`. R0=0 = PASS, R0=N = Test N fehlgeschlagen. (Gleich wie pinetime-emu ARM-Tests.)
+
+**Referenzbilder**: `tests/ref/` — PPM-Screenshots der erwarteten Ausgabe. Diff-Toleranz: 0 Pixel (deterministische Rendering-Pipeline).
+
+## Toolchain
+
+`arm-none-eabi-gcc` mit `-mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16 -Os -flto`.
+Kein Startup-Code aus Vendor-SDK. Kein newlib (eigene Minimalimplementierung wo nötig).
+
+## Phasen
+
+Fortschritt wird kontinuierlich in dieser Datei aktualisiert. Commit nach jedem substantiellen Fortschritt.
+
+### Phase 1: Boot + HAL
+Ziel: Firmware bootet im Emulator, Peripherals initialisiert.
+- startup.s (Vector Table, Reset Handler, BSS/Data Init)
+- link.ld (512K Flash, 64K SRAM)
+- Makefile (arm-none-eabi-gcc, -Os -flto)
+- nrf52.h (Register Map: GPIO, CLOCK, POWER, SPIM, TWIM, TIMER, RTC, SAADC, WDT, RADIO)
+- clock.c (HFCLK/LFCLK Start, RTC0/RTC1 Init)
+- gpio.c (Pin Config, Button IRQ, Backlight PWM)
+- spi.c (SPIM Init + EasyDMA Transfer)
+- i2c.c (TWIM Init + EasyDMA Transfer)
+- Boot-Test: `pinetime-emu --headless --timeout 1000` ohne Crash
+
+### Phase 2: Display + Tile-Renderer
+Ziel: ST7789 zeigt Farbe auf dem Bildschirm.
+- display.c (ST7789 Init-Sequenz, Sleep/Wake, Command/Data, Window Set)
+- render.c (Tile-Buffer Double-Buffering, DMA-Ping-Pong, fill_rect, fill_gradient)
+- gradient.c (RGB565 Linear-Interpolation, Hintergrund-Verläufe)
+- Solid Color auf Display (Boot → blauer Bildschirm)
+- Gradient auf Display (vertikaler Farbverlauf)
+- Screenshot-Test gegen Referenzbild
+
+### Phase 3: Fonts + Watchface
+Ziel: Digitale Uhr mit Uhrzeit auf dem Display.
+- font.c (Bitmap-Font-Renderer, 4-bit Alpha-Blending gegen Tile-Buffer)
+- fonts/ (Große Ziffern 48px+ für Uhr, kleine 16px für UI, generiert als .c)
+- rtc.c (Zeitverwaltung, Sekunden-Tick via RTC COMPARE)
+- watchface.c (Digitale Uhr: HH:MM groß, Datum klein, Gradient-Hintergrund)
+- battery.c (SAADC Batteriespannung → Prozent, Anzeige auf Watchface)
+- Uhrzeit tickt korrekt (RTC-gesteuert, 1Hz Update)
+- Screenshot-Test: Watchface mit Uhrzeit
+
+### Phase 4: Touch + UI Navigation
+Ziel: Swipe-Gesten wechseln zwischen Screens.
+- touch.c (CST816S Init, Gesten-Erkennung: Swipe Up/Down/Left/Right, Tap)
+- ui.c (Screen State Machine, Screen-Stack, Transitions)
+- main.c (Event Loop: EV_TICK, EV_TOUCH, EV_BUTTON, EV_RENDER + WFE)
+- Watchface → Swipe Up → App-Launcher
+- Swipe Down → Quick Settings (Brightness, BLE Status)
+- Button → Wakeup / Zurück
+- Swipe Left/Right → Watchface-Wechsel (später mehrere Faces)
+
+### Phase 5: Kern-Apps
+Ziel: Grundfunktionen über Touch erreichbar.
+- Notification Queue + Anzeige-Screen (Swipe Down auf Watchface → Notification List)
+- Schrittzähler (BMA421 Step Counter Register, Anzeige auf Watchface + eigener Screen)
+- Herzfrequenz (HRS3300 PPG-Messung, eigener Screen mit Graph)
+- Taschenlampe (Backlight Max, weißer Screen)
+- Einstellungen (Brightness, Wake-Gesture, Watchface-Auswahl)
+
+### Phase 6: BLE Stack
+Ziel: Verbindung mit Companion-App (Gadgetbridge), Zeit-Sync.
+- ble.c (RADIO direkt: ADV_IND Advertising, CONNECT_IND Accept, Data Channel)
+- ble.c (Link Layer: SN/NESN, LL Control PDUs, Connection Events)
+- ble.c (ATT Server: MTU Exchange, Read/Write/Notify)
+- ble.c (GATT Server: Service/Characteristic Table, Discovery Responses)
+- ble_services.c (CTS — Current Time Service, Zeit-Sync)
+- ble_services.c (DIS — Device Information: Name, FW Version)
+- ble_services.c (Battery Service — Notification)
+- Test: `pinetime-emu --companion` synct Uhrzeit erfolgreich
+
+### Phase 7: Erweiterte BLE-Services + Apps
+Ziel: Vollständige Companion-Integration.
+- ble_services.c (ANS — Alert Notification, Notifications empfangen)
+- ble_services.c (Music Service — Track/Artist/Status empfangen + Steuerung senden)
+- ble_services.c (HR Service — Herzfrequenz-Notification)
+- ble_services.c (Weather Service — Wetter empfangen + anzeigen)
+- music.c (Music Control Screen: Play/Pause/Skip, Track-Info)
+- Timer/Stopwatch App
+- Alarm App (RTC COMPARE, Vibration via GPIO)
+- Navigation Screen (Turn-by-Turn Anweisungen)
+
+### Phase 8: Watchfaces + Animationen
+Ziel: Schön. RGB565 voll ausnutzen.
+- Watchface Analog (Zeiger-Rendering, Anti-Aliased Linien)
+- Watchface mit Farbverlauf-Hintergrund (animiert, langsam wechselnd)
+- Screen-Transitions (Slide-Animation bei Swipe, ~10 Frames)
+- Smooth Scrolling in Listen (Notifications, Settings)
+- Watchface-Auswahl in Settings
+- Icon-Set (Batterie, BLE, HR, Steps, Wetter — als 4-bit Alpha Sprites)
+
+### Phase 9: Power + Polish
+Ziel: Produktionsreif. Sparsam. Robust.
+- Sleep-Modi (System OFF bei langer Inaktivität, RAM Retention)
+- Display Sleep (ST7789 Sleep-In, Backlight Off, Touch-IRQ als Wakeup)
+- Wrist-Wake (BMA421 Interrupt bei Anheben)
+- WDT (Watchdog, Reload im Event Loop)
+- flash.c (Ext. SPI NOR: Settings persistent speichern, Restore nach Boot)
+- OTA/DFU (BLE Firmware Update — DFU Service)
+- Spiele (Paddle, 2048 — optional)
+- Paint (Touch-Zeichnen — optional)
+- Binary Size < 128KB (Ziel: 25% von InfiniTime)
+- Laufzeit-Messung (Zyklen pro Frame, Sleep-Anteil)
+
+## Referenzen
+
+- **Emulator**: `~/Git/pinetime-emu/` — nRF52832 Emulator mit RADIO, alle Peripherals
+- **InfiniTime**: `~/Git/InfiniTime/` — Referenz-Firmware für Feature-Parität
+- **COSMO-32**: `~/Git/COSMO-32/` — Bare-Metal-OS-Patterns (Boot, Display, Event Loop)
+- **nRF52832 Product Spec**: Register-Definitionen, Peripheral-Verhalten
+- **ST7789 Datasheet**: Display-Kommandos, Timing
+
+## Ralph Loop
+
+```
+/ralph-loop:ralph-loop "Lies CLAUDE.md. Bestimme die aktuelle Phase und den nächsten offenen Punkt. Implementiere ihn, schreib Tests, aktualisiere den Fortschritt in CLAUDE.md, commit. Wenn eine Phase komplett ist, markiere sie als ✓ und beginne die nächste." --completion-promise "Watchface"
+```
