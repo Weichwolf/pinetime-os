@@ -18,6 +18,7 @@ extern void touch_init(void);
 extern void accel_init(void);
 extern void hr_init(void);
 extern void notify_init(void);
+extern void music_init(void);
 extern void ui_init(void);
 extern void ble_init(void);
 extern void ble_start_advertising(void);
@@ -59,6 +60,7 @@ int main(void) {
     accel_init();
     hr_init();
     notify_init();
+    music_init();
     watchface_init();
     ui_init();
     ble_init();

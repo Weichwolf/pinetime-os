@@ -10,6 +10,7 @@ enum screen_id {
     SCREEN_HEARTRATE,
     SCREEN_FLASHLIGHT,
     SCREEN_SETTINGS,
+    SCREEN_MUSIC,
     SCREEN_COUNT
 };
 
@@ -45,6 +46,10 @@ extern void flashlight_exit(void);
 extern void settings_draw(uint16_t *buf, uint16_t y, uint16_t h);
 extern void settings_init(void);
 
+extern void music_draw(uint16_t *buf, uint16_t y, uint16_t h);
+extern void music_init(void);
+extern void music_handle_gesture(uint8_t gesture);
+
 /* Gradient + font */
 extern void gradient_fill_v(uint16_t *buf, uint16_t w, uint16_t h,
                             uint16_t c_top, uint16_t c_bot,
@@ -58,13 +63,13 @@ extern int font_measure_small(const char *str);
 extern void render_frame(void (*draw_tile)(uint16_t *buf, uint16_t y, uint16_t h));
 
 /* --- App Launcher --- */
-#define LAUNCHER_ITEM_COUNT 5
+#define LAUNCHER_ITEM_COUNT 6
 static const char *launcher_items[] = {
-    "Notifications", "Steps", "Heart Rate", "Flashlight", "Settings"
+    "Notifications", "Steps", "Heart Rate", "Music", "Flashlight", "Settings"
 };
 static const uint8_t launcher_targets[] = {
     SCREEN_NOTIFICATIONS, SCREEN_STEPS, SCREEN_HEARTRATE,
-    SCREEN_FLASHLIGHT, SCREEN_SETTINGS
+    SCREEN_MUSIC, SCREEN_FLASHLIGHT, SCREEN_SETTINGS
 };
 static uint8_t launcher_sel;
 
@@ -113,6 +118,7 @@ static const screen_t screens[] = {
     [SCREEN_HEARTRATE]      = { hr_screen_draw,       hr_screen_init,    hr_screen_exit },
     [SCREEN_FLASHLIGHT]     = { flashlight_draw,      flashlight_init,   flashlight_exit },
     [SCREEN_SETTINGS]       = { settings_draw,        settings_init,     0 },
+    [SCREEN_MUSIC]          = { music_draw,           music_init,        0 },
 };
 
 /* UI state */
@@ -185,6 +191,15 @@ void ui_handle_gesture(uint8_t gesture) {
             screen_dirty = 1;
         } else if (gesture == 3) { /* SWIPE_LEFT */
             settings_brightness_down();
+            screen_dirty = 1;
+        }
+        break;
+
+    case SCREEN_MUSIC:
+        if (gesture == 1) /* SWIPE_DOWN = back */
+            ui_back();
+        else {
+            music_handle_gesture(gesture);
             screen_dirty = 1;
         }
         break;

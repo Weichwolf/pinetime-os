@@ -7,7 +7,7 @@ void *memset(void *s, int c, size_t n) {
     return s;
 }
 
-void *memcpy(void *dst, const void *src, size_t n) {
+__attribute__((used)) void *memcpy(void *dst, const void *src, size_t n) {
     uint8_t *d = dst;
     const uint8_t *s = src;
     while (n--) *d++ = *s++;

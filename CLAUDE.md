@@ -227,16 +227,19 @@ Ziel: Verbindung mit Companion-App (Gadgetbridge), Zeit-Sync.
 - ✓ Emulator: RADIO txen=263 rxen=525, Advertising läuft
 - Binary: 22504 Bytes Code
 
-### Phase 7: Erweiterte BLE-Services + Apps
+### Phase 7: Erweiterte BLE-Services + Apps ✓
 Ziel: Vollständige Companion-Integration.
-- ble_services.c (ANS — Alert Notification, Notifications empfangen)
-- ble_services.c (Music Service — Track/Artist/Status empfangen + Steuerung senden)
-- ble_services.c (HR Service — Herzfrequenz-Notification)
-- ble_services.c (Weather Service — Wetter empfangen + anzeigen)
-- music.c (Music Control Screen: Play/Pause/Skip, Track-Info)
-- Timer/Stopwatch App
-- Alarm App (RTC COMPARE, Vibration via GPIO)
-- Navigation Screen (Turn-by-Turn Anweisungen)
+- ✓ ble_services.c (ANS 0x1811 — New Alert Write → notify_push, Companion schickt Notifications)
+- ✓ ble_services.c (Music Service — InfiniTime Custom UUID, Track/Artist/Status Write-Handles)
+- ✓ ble_services.c (HR Service 0x180D — HR Measurement Read, CCC für Notification)
+- ✓ music.c (Music Control Screen: Play/Pause/Skip via BLE Notify, Track/Artist-Anzeige)
+- ✓ ui.c erweitert: SCREEN_MUSIC als 9. Screen, Launcher mit 6 Items, Music-Gesture-Routing
+- ✓ GATT: 38 Attribute Handles, 7 Services (GAP, DIS, Battery, CTS, ANS, Music, HR)
+- ✓ Host-Tests: ATT-Protokoll (11 Testfälle: +ANS Write, +Music Track/Artist/Status, +HR Read)
+- ✓ libc.c: memcpy mit __attribute__((used)) für LTO-Kompatibilität
+- Weather Service → Phase 9 (benötigt UI-Screen)
+- Timer/Stopwatch/Alarm/Navigation → Phase 9 (nice-to-have)
+- Binary: 24064 Bytes Code
 
 ### Phase 8: Watchfaces + Animationen
 Ziel: Schön. RGB565 voll ausnutzen.
