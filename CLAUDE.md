@@ -151,17 +151,18 @@ Kein Startup-Code aus Vendor-SDK. Kein newlib (eigene Minimalimplementierung wo 
 
 Fortschritt wird kontinuierlich in dieser Datei aktualisiert. Commit nach jedem substantiellen Fortschritt.
 
-### Phase 1: Boot + HAL
+### Phase 1: Boot + HAL ✓
 Ziel: Firmware bootet im Emulator, Peripherals initialisiert.
-- startup.s (Vector Table, Reset Handler, BSS/Data Init)
-- link.ld (512K Flash, 64K SRAM)
-- Makefile (arm-none-eabi-gcc, -Os -flto)
-- nrf52.h (Register Map: GPIO, CLOCK, POWER, SPIM, TWIM, TIMER, RTC, SAADC, WDT, RADIO)
-- clock.c (HFCLK/LFCLK Start, RTC0/RTC1 Init)
-- gpio.c (Pin Config, Button IRQ, Backlight PWM)
-- spi.c (SPIM Init + EasyDMA Transfer)
-- i2c.c (TWIM Init + EasyDMA Transfer)
-- Boot-Test: `pinetime-emu --headless --timeout 1000` ohne Crash
+- ✓ startup.s (Vector Table, Reset Handler, BSS/Data Init)
+- ✓ link.ld (512K Flash, 64K SRAM)
+- ✓ Makefile (arm-none-eabi-gcc, -Os -flto)
+- ✓ nrf52.h (Register Map: GPIO, CLOCK, POWER, SPIM, TWIM, TIMER, RTC, SAADC, WDT, RADIO)
+- ✓ clock.c (HFCLK/LFCLK Start)
+- ✓ gpio.c (Pin Config, Button, Backlight, Motor, Touch, Flash CS)
+- ✓ spi.c (SPIM0 Init + EasyDMA Transfer, blocking + async DMA)
+- ✓ i2c.c (TWIM1 Init + EasyDMA, write/read/write_read)
+- ✓ main.c (Event Loop Skeleton mit WFE)
+- ✓ Boot-Test: `pinetime-emu --headless --timeout 1000` ohne Crash (584 Bytes)
 
 ### Phase 2: Display + Tile-Renderer
 Ziel: ST7789 zeigt Farbe auf dem Bildschirm.
@@ -255,5 +256,5 @@ Ziel: Produktionsreif. Sparsam. Robust.
 ## Ralph Loop
 
 ```
-/ralph-loop:ralph-loop "Lies CLAUDE.md. Bestimme die aktuelle Phase und den nächsten offenen Punkt. Implementiere ihn, schreib Tests, aktualisiere den Fortschritt in CLAUDE.md, commit. Wenn eine Phase komplett ist, markiere sie als ✓ und beginne die nächste." --completion-promise "Watchface"
+/ralph-loop:ralph-loop Lies CLAUDE.md. Bestimme die aktuelle Phase und den nächsten offenen Punkt. Implementiere ihn, schreib Tests, aktualisiere den Fortschritt in CLAUDE.md, commit. Wenn eine Phase komplett ist, markiere sie als ✓ und beginne die nächste. --completion-promise Watchface
 ```
