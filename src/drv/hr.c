@@ -62,9 +62,9 @@ void hr_sample(void) {
     }
     ppg_idx++;
 
-    /* Estimate BPM every 100 samples (at 25 Hz = 4 seconds) */
-    if (ppg_sample_count >= 100) {
-        hr_bpm = (ppg_peak_count * 60 * 25) / ppg_sample_count;
+    /* Estimate BPM every 30 samples (at 1 Hz = 30 seconds) */
+    if (ppg_sample_count >= 30) {
+        hr_bpm = (ppg_peak_count * 60) / ppg_sample_count;
         ppg_peak_count = 0;
         ppg_sample_count = 0;
     }

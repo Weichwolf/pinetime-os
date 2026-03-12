@@ -9,7 +9,7 @@ ARCH     := -mcpu=cortex-m4 -mthumb -mfloat-abi=hard -mfpu=fpv4-sp-d16
 CFLAGS   := $(ARCH) -Os -flto -ffreestanding -nostdlib -Wall -Wextra -Werror \
             -ffunction-sections -fdata-sections -Isrc
 ASFLAGS  := $(ARCH) -c
-LDFLAGS  := $(ARCH) -T link.ld -nostdlib -Wl,--gc-sections -flto -Os
+LDFLAGS  := $(ARCH) -T src/link.ld -nostdlib -Wl,--gc-sections -flto -Os
 LDLIBS   := -lgcc
 
 TARGET   := pinetime-os
@@ -22,12 +22,12 @@ SRC_C    := $(wildcard src/*.c) $(wildcard src/hal/*.c) $(wildcard src/drv/*.c) 
             $(wildcard src/sys/*.c) $(wildcard fonts/*.c)
 OBJ      := $(patsubst %,$(BUILDDIR)/%.o,$(SRC_S)) $(patsubst %,$(BUILDDIR)/%.o,$(SRC_C))
 
-all: $(TARGET).bin
+all: $(BUILDDIR)/$(TARGET).bin
 
-$(TARGET).elf: $(OBJ)
+$(BUILDDIR)/$(TARGET).elf: $(OBJ)
 	$(CC) $(LDFLAGS) -o $@ $^ $(LDLIBS)
 
-$(TARGET).bin: $(TARGET).elf
+$(BUILDDIR)/$(TARGET).bin: $(BUILDDIR)/$(TARGET).elf
 	$(OBJCOPY) -O binary $< $@
 	@$(SIZE) $<
 
@@ -39,13 +39,13 @@ $(BUILDDIR)/%.c.o: %.c
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
-dump: $(TARGET).elf
+dump: $(BUILDDIR)/$(TARGET).elf
 	$(OBJDUMP) -d $<
 
-run: $(TARGET).bin
+run: $(BUILDDIR)/$(TARGET).bin
 	$(EMU) $<
 
-headless: $(TARGET).bin
+headless: $(BUILDDIR)/$(TARGET).bin
 	$(EMU) --headless --timeout 3000 $<
 
 # --- Tests ---
@@ -62,15 +62,15 @@ test-host: $(TESTS_HOST_BIN)
 	@for t in $(TESTS_HOST_BIN); do echo "  TEST $$t"; ./$$t || exit 1; done
 	@echo "All host tests passed."
 
-test-boot: $(TARGET).bin
-	@echo "  BOOT $(TARGET).bin"
+test-boot: $(BUILDDIR)/$(TARGET).bin
+	@echo "  BOOT $(BUILDDIR)/$(TARGET).bin"
 	@$(EMU) --headless --timeout 1000 $< ; \
 	rc=$$?; \
 	if [ $$rc -eq 0 ] || [ $$rc -eq 124 ]; then echo "  PASS (exit $$rc)"; \
 	else echo "  FAIL (exit $$rc)"; exit 1; fi
 
-test-screenshot: $(TARGET).bin
-	@echo "  SCREENSHOT $(TARGET).bin"
+test-screenshot: $(BUILDDIR)/$(TARGET).bin
+	@echo "  SCREENSHOT $(BUILDDIR)/$(TARGET).bin"
 	@$(EMU) --headless --timeout 3000 $< 2>/dev/null; \
 	if [ -f screenshot.ppm ] && [ -f tests/ref/watchface.ppm ]; then \
 		if cmp -s screenshot.ppm tests/ref/watchface.ppm; then echo "  PASS watchface"; \
@@ -81,7 +81,7 @@ test: test-host test-boot test-screenshot
 	@echo "All tests passed."
 
 clean:
-	rm -rf $(BUILDDIR) $(TARGET).elf $(TARGET).bin $(TESTS_HOST_BIN)
+	rm -rf $(BUILDDIR) $(TESTS_HOST_BIN)
 	rm -f screenshot.ppm snap_*.ppm
 
 .PHONY: all clean dump run headless test test-host test-boot test-screenshot
