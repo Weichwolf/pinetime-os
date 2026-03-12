@@ -83,22 +83,21 @@ void rtc_decompose(uint32_t epoch, uint8_t *hour, uint8_t *min, uint8_t *sec,
     *day = days + 1;
 }
 
-/* Event flags (shared with main.c) */
-extern volatile uint32_t pending_events;
-#define EV_HR (1 << 5)
+/* HR sampling at 25Hz — called directly from IRQ for jitter-free timing */
+extern void hr_sample(void);
 
 /* RTC1 IRQ handler */
 void RTC1_IRQHandler(void) {
     if (RTC_EVENTS_COMPARE(RTC1_BASE, 0)) {
         RTC_EVENTS_COMPARE(RTC1_BASE, 0) = 0;
         tick_flag = 1;
+        __SEV();
     }
     if (RTC_EVENTS_COMPARE(RTC1_BASE, 1)) {
         RTC_EVENTS_COMPARE(RTC1_BASE, 1) = 0;
         /* Re-arm: next COMPARE[1] = current counter + 164 (mod 4096) */
         uint32_t cnt = RTC_COUNTER(RTC1_BASE);
         RTC_CC(RTC1_BASE, 1) = (cnt + 164) & 0xFFF; /* 12-bit counter wraps at 4096 */
-        pending_events |= EV_HR;
-        __SEV();
+        hr_sample(); /* Sample PPG directly in IRQ — deterministic timing */
     }
 }

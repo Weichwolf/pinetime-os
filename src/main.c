@@ -189,10 +189,8 @@ int main(void) {
             }
         }
 
-        if (ev & EV_HR) {
-            hr_sample();
-            hrview_update(); /* FFT + spectrogram when new PPG data */
-        }
+        /* hr_sample() runs in RTC1 IRQ at 25Hz — deterministic timing */
+        hrview_update(); /* FFT + spectrogram when new PPG data */
 
         if (!display_asleep) {
             uint8_t scr = ui_current_screen();
