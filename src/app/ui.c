@@ -317,11 +317,9 @@ void ui_handle_gesture(uint8_t gesture) {
     case SCREEN_APP_LAUNCHER:
         if (gesture == 1) /* SWIPE_DOWN — back to watchface */
             ui_switch_dir(SCREEN_WATCHFACE, -1);
-        else if (gesture == 2) { /* SWIPE_UP — next page */
-            if (launcher_page < LAUNCHER_PAGES - 1) {
-                launcher_page++;
-                screen_dirty = 1;
-            }
+        else if (gesture == 2) { /* SWIPE_UP — next page (wraps) */
+            launcher_page = (launcher_page + 1) % LAUNCHER_PAGES;
+            screen_dirty = 1;
         } else if (gesture == 5) { /* TAP — select by coordinates */
             int idx = launcher_tap_index(touch_x(), touch_y());
             if (idx >= 0)
