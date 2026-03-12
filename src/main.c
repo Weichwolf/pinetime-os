@@ -19,6 +19,7 @@ extern void watchface_update(void);
 extern void touch_init(void);
 extern void accel_init(void);
 extern uint8_t accel_wrist_woke(void);
+extern void paddle_tick(void);
 extern void hr_init(void);
 extern void notify_init(void);
 extern void flash_init(void);
@@ -154,6 +155,11 @@ int main(void) {
         }
 
         if (!display_asleep) {
+            /* Game tick: paddle runs at frame rate when active */
+            if (ui_current_screen() == 9) { /* SCREEN_PADDLE */
+                paddle_tick();
+                idle_seconds = 0; /* Don't sleep during game */
+            }
             ble_handle();
             ui_render();
         }

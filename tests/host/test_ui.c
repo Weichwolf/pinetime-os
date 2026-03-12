@@ -13,6 +13,8 @@ enum screen_id {
     SCREEN_FLASHLIGHT,
     SCREEN_SETTINGS,
     SCREEN_MUSIC,
+    SCREEN_PADDLE,
+    SCREEN_PAINT,
     SCREEN_COUNT
 };
 
@@ -32,10 +34,10 @@ static uint8_t current_screen;
 static uint8_t prev_screen;
 static uint8_t launcher_sel;
 
-#define LAUNCHER_ITEM_COUNT 6
+#define LAUNCHER_ITEM_COUNT 8
 static const uint8_t launcher_targets[] = {
     SCREEN_NOTIFICATIONS, SCREEN_STEPS, SCREEN_HEARTRATE,
-    SCREEN_MUSIC, SCREEN_FLASHLIGHT, SCREEN_SETTINGS
+    SCREEN_MUSIC, SCREEN_PADDLE, SCREEN_PAINT, SCREEN_FLASHLIGHT, SCREEN_SETTINGS
 };
 
 static void ui_switch(uint8_t s) { prev_screen = current_screen; current_screen = s; }

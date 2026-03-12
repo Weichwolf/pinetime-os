@@ -11,6 +11,8 @@ enum screen_id {
     SCREEN_FLASHLIGHT,
     SCREEN_SETTINGS,
     SCREEN_MUSIC,
+    SCREEN_PADDLE,
+    SCREEN_PAINT,
     SCREEN_COUNT
 };
 
@@ -53,6 +55,15 @@ extern void music_draw(uint16_t *buf, uint16_t y, uint16_t h);
 extern void music_init(void);
 extern void music_handle_gesture(uint8_t gesture);
 
+extern void paddle_draw(uint16_t *buf, uint16_t y, uint16_t h);
+extern void paddle_init(void);
+extern void paddle_handle_gesture(uint8_t gesture);
+extern void paddle_tick(void);
+
+extern void paint_draw(uint16_t *buf, uint16_t y, uint16_t h);
+extern void paint_init(void);
+extern void paint_handle_gesture(uint8_t gesture);
+
 /* Watchface selection */
 extern void watchface_next_face(void);
 extern void flash_save_settings(void);
@@ -70,13 +81,14 @@ extern int font_measure_small(const char *str);
 extern void render_frame(void (*draw_tile)(uint16_t *buf, uint16_t y, uint16_t h));
 
 /* --- App Launcher --- */
-#define LAUNCHER_ITEM_COUNT 6
+#define LAUNCHER_ITEM_COUNT 8
 static const char *launcher_items[] = {
-    "Notifications", "Steps", "Heart Rate", "Music", "Flashlight", "Settings"
+    "Notifications", "Steps", "Heart Rate", "Music",
+    "Paddle", "Paint", "Flashlight", "Settings"
 };
 static const uint8_t launcher_targets[] = {
     SCREEN_NOTIFICATIONS, SCREEN_STEPS, SCREEN_HEARTRATE,
-    SCREEN_MUSIC, SCREEN_FLASHLIGHT, SCREEN_SETTINGS
+    SCREEN_MUSIC, SCREEN_PADDLE, SCREEN_PAINT, SCREEN_FLASHLIGHT, SCREEN_SETTINGS
 };
 static uint8_t launcher_sel;
 
@@ -126,6 +138,8 @@ static const screen_t screens[] = {
     [SCREEN_FLASHLIGHT]     = { flashlight_draw,      flashlight_init,   flashlight_exit },
     [SCREEN_SETTINGS]       = { settings_draw,        settings_init,     0 },
     [SCREEN_MUSIC]          = { music_draw,           music_init,        0 },
+    [SCREEN_PADDLE]         = { paddle_draw,          paddle_init,       0 },
+    [SCREEN_PAINT]          = { paint_draw,           paint_init,        0 },
 };
 
 /* Transition state */
@@ -251,6 +265,24 @@ void ui_handle_gesture(uint8_t gesture) {
             ui_back();
         else {
             music_handle_gesture(gesture);
+            screen_dirty = 1;
+        }
+        break;
+
+    case SCREEN_PADDLE:
+        if (gesture == 1) /* SWIPE_DOWN = back */
+            ui_back();
+        else {
+            paddle_handle_gesture(gesture);
+            screen_dirty = 1;
+        }
+        break;
+
+    case SCREEN_PAINT:
+        if (gesture == 1) /* SWIPE_DOWN = back */
+            ui_back();
+        else {
+            paint_handle_gesture(gesture);
             screen_dirty = 1;
         }
         break;

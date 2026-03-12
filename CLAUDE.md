@@ -264,10 +264,11 @@ Ziel: Produktionsreif. Sparsam. Robust.
 - ✓ flash.c (Ext. SPI NOR: Settings-Struct mit Magic, Erase/Write/Read, Brightness+Watchface persistent)
 - ✓ Laufzeit-Messung (TIMER1 @ 1MHz, Frame-Zeit in µs, Anzeige auf Watchface)
 - ✓ Binary Size: 28032 Bytes (5.4% von 512KB Flash, ~5% von InfiniTime)
-- OTA/DFU (BLE Firmware Update — DFU Service — optional, benötigt Bootloader)
-- Spiele (Paddle, 2048 — optional)
-- Paint (Touch-Zeichnen — optional)
-- Binary: 28032 Bytes Code
+- ✓ paddle.c (Pong-Spiel: Ball-Physik, CPU-AI, Score bis 5, Pause/Restart, Swipe-Steuerung)
+- ✓ paint.c (Touch-Canvas: 240×240 1-bit Bitmap, 7-Farben-Palette, Swipe L/R = Farbwechsel, Up = Clear)
+- ✓ Launcher: 8 Apps (Notifications, Steps, HR, Music, Paddle, Paint, Flashlight, Settings)
+- OTA/DFU (BLE Firmware Update — optional, benötigt Bootloader)
+- Binary: 29464 Bytes Code (5.7% Flash, 23.8KB BSS)
 
 ## Referenzen
 
