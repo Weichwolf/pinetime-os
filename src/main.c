@@ -19,6 +19,9 @@ extern void accel_init(void);
 extern void hr_init(void);
 extern void notify_init(void);
 extern void ui_init(void);
+extern void ble_init(void);
+extern void ble_start_advertising(void);
+extern void ble_handle(void);
 
 /* Touch API */
 extern uint8_t touch_handle(void);
@@ -58,6 +61,8 @@ int main(void) {
     notify_init();
     watchface_init();
     ui_init();
+    ble_init();
+    ble_start_advertising();
 
     gpio_backlight_set(2);
 
@@ -84,6 +89,8 @@ int main(void) {
                 ui_mark_dirty();
             }
         }
+
+        ble_handle();
 
         ui_render();
 

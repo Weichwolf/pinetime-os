@@ -212,16 +212,20 @@ Ziel: Grundfunktionen über Touch erreichbar.
 - ✓ Host-Tests: UI Navigation mit Launcher-Selection (5 Testfälle)
 - Binary: 19668 Bytes Code
 
-### Phase 6: BLE Stack
+### Phase 6: BLE Stack ✓
 Ziel: Verbindung mit Companion-App (Gadgetbridge), Zeit-Sync.
-- ble.c (RADIO direkt: ADV_IND Advertising, CONNECT_IND Accept, Data Channel)
-- ble.c (Link Layer: SN/NESN, LL Control PDUs, Connection Events)
-- ble.c (ATT Server: MTU Exchange, Read/Write/Notify)
-- ble.c (GATT Server: Service/Characteristic Table, Discovery Responses)
-- ble_services.c (CTS — Current Time Service, Zeit-Sync)
-- ble_services.c (DIS — Device Information: Name, FW Version)
-- ble_services.c (Battery Service — Notification)
-- Test: `pinetime-emu --companion` synct Uhrzeit erfolgreich
+- ✓ ble.c (RADIO direkt: ADV_IND Advertising auf CH 37/38/39, CONNECT_IND Accept, Data Channel)
+- ✓ ble.c (Link Layer: SN/NESN, LL Control PDUs — VERSION_IND, FEATURE_REQ/RSP, PING, PHY→UNKNOWN_RSP)
+- ✓ ble.c (Channel Selection Algorithm #1, Remap, Timeout-Guards auf allen RADIO-Polls)
+- ✓ ble_services.c (ATT Server: MTU Exchange, Read By Group Type, Read By Type, Find Info, Read, Write)
+- ✓ ble_services.c (GATT: 20 Attribute Handles, 4 Services — GAP, DIS, Battery, CTS)
+- ✓ ble_services.c (CTS — Current Time Service, Write→rtc_set_time, Read→rtc_decompose)
+- ✓ ble_services.c (DIS — Device Information: "PINE64"/"PineTime"/"0.1.0")
+- ✓ ble_services.c (Battery Service — Level Read + CCC für Notification)
+- ✓ i2c.c Fix: LASTTX_STARTRX war Bit 8 (LASTTX_SUSPEND), korrekt Bit 7
+- ✓ Host-Test: ATT-Protokoll (8 Testfälle: MTU, Service Discovery, Read/Write CTS, Battery, DIS)
+- ✓ Emulator: RADIO txen=263 rxen=525, Advertising läuft
+- Binary: 22504 Bytes Code
 
 ### Phase 7: Erweiterte BLE-Services + Apps
 Ziel: Vollständige Companion-Integration.

@@ -69,7 +69,7 @@ int i2c_write_read(uint8_t addr, const uint8_t *tx, uint32_t tx_len,
 
     TWIM_EVENTS_STOPPED(I2C_BASE) = 0;
     TWIM_EVENTS_ERROR(I2C_BASE) = 0;
-    TWIM_SHORTS(I2C_BASE) = (1 << 8) | (1 << 12); /* LASTTX_STARTRX | LASTRX_STOP */
+    TWIM_SHORTS(I2C_BASE) = (1 << 7) | (1 << 12); /* LASTTX_STARTRX | LASTRX_STOP */
 
     TWIM_TASKS_STARTTX(I2C_BASE) = 1;
 
