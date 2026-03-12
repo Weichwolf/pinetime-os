@@ -80,6 +80,13 @@ static uint8_t spec_count; /* rows filled */
 static uint8_t last_ring_idx;
 static uint8_t fft_counter;
 
+/* --- Oscilloscope single-cycle trigger --- */
+static uint32_t scope_min;
+static uint32_t scope_max;
+static uint8_t scope_locked;
+static uint8_t scope_settle;
+#define SCOPE_SETTLE_FRAMES 8
+
 /* --- Helpers --- */
 
 static float fast_sqrt(float x) {
@@ -263,48 +270,116 @@ static void draw_oscilloscope(uint16_t *buf, uint16_t y, uint16_t h) {
     const uint32_t *ring = hr_ppg_ring();
     uint8_t idx = hr_ppg_ring_idx();
 
-    /* Auto-scale: find min/max in last 240 samples */
+    /* Determine period from FFT peak frequency */
+    int period = 0;
+    if (fft_valid && fft_peak_hz > 0.3f)
+        period = (int)(25.0f / fft_peak_hz + 0.5f); /* samples per cycle */
+    if (period < 6) period = 0;   /* too short = noise */
+    if (period > 200) period = 0; /* too long = no signal */
+
+    /* Samples to display and trigger start */
+    int n_samples;
+    int trig_start; /* ring index of first sample to draw */
+
+    if (period > 0) {
+        n_samples = period + period / 5; /* 1.2 cycles */
+
+        /* Find trigger: rising zero-crossing, placed at screen center (x=120)
+         * We need period*3/5 samples before trigger, period*3/5 after */
+        uint32_t mean = 0;
+        int mean_n = period * 2 < 256 ? period * 2 : 256;
+        for (int i = 0; i < mean_n; i++)
+            mean += ring[(uint8_t)(idx - 1 - i)];
+        mean /= mean_n;
+
+        int trig_at = -1; /* ring index of zero-crossing */
+        for (int i = 2; i < 200; i++) {
+            uint32_t cur  = ring[(uint8_t)(idx - i)];
+            uint32_t prev = ring[(uint8_t)(idx - i - 1)];
+            if (prev <= mean && cur > mean) {
+                trig_at = (uint8_t)(idx - i);
+                break;
+            }
+        }
+
+        if (trig_at >= 0) {
+            /* Place trigger at x=120 → half of samples before, half after */
+            int pre = n_samples / 2;
+            trig_start = (uint8_t)(trig_at - pre);
+        } else {
+            trig_start = (uint8_t)(idx - n_samples);
+        }
+    } else {
+        n_samples = W; /* no lock — show raw 240 samples */
+        trig_start = (uint8_t)(idx - W);
+    }
+
+    /* Min/max over visible samples for Y-scaling */
     uint32_t vmin = 0xFFFFFFFF, vmax = 0;
-    for (int i = 0; i < W; i++) {
-        uint32_t v = ring[(uint8_t)(idx - W + i)];
+    for (int i = 0; i < n_samples; i++) {
+        uint32_t v = ring[(uint8_t)(trig_start + i)];
         if (v > 0 && v < vmin) vmin = v;
         if (v > vmax) vmax = v;
     }
     if (vmax <= vmin) { vmin = 0; vmax = 1; }
 
-    int content_h = H - HEADER_H - 5;
-    uint16_t color = 0x07E0; /* green */
+    /* Amplitude lock */
+    if (!scope_locked) {
+        if (scope_settle == 0 || vmin < scope_min) scope_min = vmin;
+        if (scope_settle == 0 || vmax > scope_max) scope_max = vmax;
+        scope_settle++;
+        if (scope_settle >= SCOPE_SETTLE_FRAMES) {
+            uint32_t range = scope_max - scope_min;
+            uint32_t margin = range / 6;
+            scope_min = scope_min > margin ? scope_min - margin : 0;
+            scope_max += margin;
+            scope_locked = 1;
+        }
+    } else {
+        if (vmin < scope_min) scope_min = vmin;
+        if (vmax > scope_max) scope_max = vmax;
+    }
+    vmin = scope_min;
+    vmax = scope_max;
+    if (vmax <= vmin) { vmin = 0; vmax = 1; }
 
+    int content_h = H - HEADER_H - 5;
+    uint16_t color = 0x07E0;
+
+    /* Draw waveform: n_samples stretched to 240px width */
+    int prev_py = -1;
     for (int x = 0; x < W; x++) {
-        uint32_t v = ring[(uint8_t)(idx - W + x)];
+        /* Map screen x → sample index (linear interpolation) */
+        int si = x * (n_samples - 1) / (W - 1);
+        uint32_t v = ring[(uint8_t)(trig_start + si)];
+
         int py = HEADER_H + content_h - (int)((uint64_t)(v - vmin) * content_h / (vmax - vmin));
         if (py < HEADER_H) py = HEADER_H;
         if (py >= H - 5) py = H - 6;
 
-        /* Draw dot + vertical connect to next */
         int sy = py - (int)y;
         if (sy >= 0 && sy < (int)h)
             buf[sy * W + x] = color;
 
-        /* Connect vertically to previous x */
-        if (x > 0) {
-            uint32_t vp = ring[(uint8_t)(idx - W + x - 1)];
-            int ppy = HEADER_H + content_h - (int)((uint64_t)(vp - vmin) * content_h / (vmax - vmin));
-            if (ppy < HEADER_H) ppy = HEADER_H;
-            if (ppy >= H - 5) ppy = H - 6;
-            int y0 = ppy < py ? ppy : py;
-            int y1 = ppy < py ? py : ppy;
+        /* Vertical connect */
+        if (prev_py >= 0) {
+            int y0 = prev_py < py ? prev_py : py;
+            int y1 = prev_py < py ? py : prev_py;
             for (int yy = y0; yy <= y1; yy++) {
                 int syy = yy - (int)y;
                 if (syy >= 0 && syy < (int)h)
                     buf[syy * W + x] = color;
             }
         }
+        prev_py = py;
     }
 
-    /* Sensor status */
-    if (hr_is_enabled())
-        font_draw_small(buf, W, 5, H - 16, y, h, "MEASURING", 0xF800);
+    /* Status */
+    if (hr_is_enabled()) {
+        const char *status = period > 0 ? "LOCKED" : "MEASURING";
+        uint16_t sc = period > 0 ? 0x07E0 : 0xF800;
+        font_draw_small(buf, W, 5, H - 16, y, h, status, sc);
+    }
 }
 
 /* ================================================================ */
@@ -603,7 +678,14 @@ static void draw_hrv(uint16_t *buf, uint16_t y, uint16_t h) {
 /* Public API                                                       */
 /* ================================================================ */
 
-void hrview_init(void) { page = 0; hr_set_continuous(1); }
+void hrview_init(void) {
+    page = 0;
+    scope_locked = 0;
+    scope_settle = 0;
+    scope_min = 0;
+    scope_max = 0;
+    hr_set_continuous(1);
+}
 void hrview_exit(void) { hr_set_continuous(0); }
 
 void hrview_draw(uint16_t *buf, uint16_t y, uint16_t h) {
