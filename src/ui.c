@@ -124,6 +124,36 @@ static const screen_t screens[] = {
     [SCREEN_MUSIC]          = { music_draw,           music_init,        0 },
 };
 
+/* Transition state */
+#define TRANS_STEP  48  /* pixels per frame (must be multiple of TILE_H=16) */
+#define TRANS_END   240
+
+static screen_draw_fn trans_old_draw;
+static screen_draw_fn trans_new_draw;
+static uint16_t trans_offset;   /* 0..240 */
+static int8_t   trans_dir;      /* +1 = up (new from bottom), -1 = down (new from top) */
+
+static void transition_draw_tile(uint16_t *buf, uint16_t y, uint16_t h) {
+    if (trans_dir > 0) {
+        /* SWIPE_UP: old scrolls up, new enters from bottom */
+        uint16_t split = TRANS_END - trans_offset;
+        if (y + h <= split)
+            trans_old_draw(buf, y, h);
+        else if (y >= split)
+            trans_new_draw(buf, y - split, h);
+        else
+            trans_old_draw(buf, y, h); /* boundary tile — show old */
+    } else {
+        /* SWIPE_DOWN: old scrolls down, new enters from top */
+        if (y + h <= trans_offset)
+            trans_new_draw(buf, TRANS_END - trans_offset + y, h);
+        else if (y >= trans_offset)
+            trans_old_draw(buf, y, h);
+        else
+            trans_old_draw(buf, y, h);
+    }
+}
+
 /* UI state */
 static uint8_t current_screen;
 static uint8_t prev_screen;
@@ -139,34 +169,42 @@ uint8_t ui_current_screen(void) {
     return current_screen;
 }
 
-static void ui_switch(uint8_t screen) {
+static void ui_switch_dir(uint8_t screen, int8_t dir) {
     if (screen >= SCREEN_COUNT) return;
-    /* Call exit on old screen */
+    /* Start transition */
+    trans_old_draw = screens[current_screen].draw;
+    trans_dir = dir;
+    trans_offset = TRANS_STEP; /* first frame already offset */
+    /* Switch screen state */
     if (screens[current_screen].exit)
         screens[current_screen].exit();
     prev_screen = current_screen;
     current_screen = screen;
     if (screens[screen].init)
         screens[screen].init();
+    trans_new_draw = screens[current_screen].draw;
     screen_dirty = 1;
+}
+
+static void ui_switch(uint8_t screen) {
+    ui_switch_dir(screen, 1);
 }
 
 static void ui_back(void) {
     if (current_screen == SCREEN_WATCHFACE) return;
-    /* Apps go back to launcher, launcher/qsettings go to watchface */
     uint8_t target = SCREEN_WATCHFACE;
     if (current_screen >= SCREEN_NOTIFICATIONS && prev_screen == SCREEN_APP_LAUNCHER)
         target = SCREEN_APP_LAUNCHER;
-    ui_switch(target);
+    ui_switch_dir(target, -1);
 }
 
 void ui_handle_gesture(uint8_t gesture) {
     switch (current_screen) {
     case SCREEN_WATCHFACE:
         if (gesture == 2) /* SWIPE_UP */
-            ui_switch(SCREEN_APP_LAUNCHER);
+            ui_switch_dir(SCREEN_APP_LAUNCHER, 1);
         else if (gesture == 1) /* SWIPE_DOWN */
-            ui_switch(SCREEN_QUICK_SETTINGS);
+            ui_switch_dir(SCREEN_QUICK_SETTINGS, -1);
         else if (gesture == 3 || gesture == 4) { /* SWIPE_LEFT/RIGHT — cycle watchface */
             watchface_next_face();
             watchface_update();
@@ -176,7 +214,7 @@ void ui_handle_gesture(uint8_t gesture) {
 
     case SCREEN_APP_LAUNCHER:
         if (gesture == 1) /* SWIPE_DOWN — back to watchface */
-            ui_switch(SCREEN_WATCHFACE);
+            ui_switch_dir(SCREEN_WATCHFACE, -1);
         else if (gesture == 2) { /* SWIPE_UP — scroll down */
             if (launcher_sel < LAUNCHER_ITEM_COUNT - 1) {
                 launcher_sel++;
@@ -193,7 +231,7 @@ void ui_handle_gesture(uint8_t gesture) {
 
     case SCREEN_QUICK_SETTINGS:
         if (gesture == 2) /* SWIPE_UP */
-            ui_switch(SCREEN_WATCHFACE);
+            ui_switch_dir(SCREEN_WATCHFACE, 1);
         else if (gesture == 4) { /* SWIPE_RIGHT */
             settings_brightness_up();
             screen_dirty = 1;
@@ -223,7 +261,18 @@ void ui_handle_gesture(uint8_t gesture) {
 void ui_render(void) {
     if (!screen_dirty) return;
     screen_dirty = 0;
-    render_frame(screens[current_screen].draw);
+
+    if (trans_offset > 0 && trans_offset < TRANS_END) {
+        /* Transition in progress */
+        render_frame(transition_draw_tile);
+        trans_offset += TRANS_STEP;
+        if (trans_offset >= TRANS_END) {
+            trans_offset = 0; /* Transition complete */
+        }
+        screen_dirty = 1; /* Keep rendering until done */
+    } else {
+        render_frame(screens[current_screen].draw);
+    }
 }
 
 void ui_mark_dirty(void) {
