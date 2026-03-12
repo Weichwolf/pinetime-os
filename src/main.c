@@ -37,6 +37,7 @@ extern uint8_t touch_handle(void);
 
 /* UI API */
 extern void ui_handle_gesture(uint8_t gesture);
+extern void ui_handle_button(void);
 extern void ui_render(void);
 extern void ui_mark_dirty(void);
 extern uint8_t ui_current_screen(void);
@@ -134,6 +135,14 @@ int main(void) {
                 if (gesture)
                     ui_handle_gesture(gesture);
             }
+        }
+
+        if (ev & EV_BUTTON) {
+            idle_seconds = 0;
+            if (display_asleep)
+                wake_up();
+            else
+                ui_handle_button();
         }
 
         /* Wrist-wake: accel interrupt wakes display */

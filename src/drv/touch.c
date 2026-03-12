@@ -48,7 +48,9 @@ void touch_init(void) {
 
     /* Setup GPIOTE for touch IRQ on pin 28 (active low, falling edge) */
     GPIOTE_CONFIG(0) = GPIOTE_MODE_EVENT | (PIN_TOUCH_IRQ << 8) | GPIOTE_POLARITY_HITOLO;
-    GPIOTE_INTENSET = (1 << 0); /* Channel 0 */
+    /* Button on pin 13 (active low with pull-up, falling edge = press) */
+    GPIOTE_CONFIG(2) = GPIOTE_MODE_EVENT | (PIN_BUTTON << 8) | GPIOTE_POLARITY_HITOLO;
+    GPIOTE_INTENSET = (1 << 0) | (1 << 2); /* Channel 0 + 2 */
 
     /* Enable GPIOTE IRQ in NVIC */
     NVIC_ISER(0) = (1 << IRQ_GPIOTE);
@@ -86,9 +88,10 @@ uint8_t touch_active(void) { return touched; }
 /* Accel wrist-wake */
 extern void accel_set_wrist_wake(void);
 
-/* GPIOTE IRQ handler — touch (ch0) and accel (ch1) */
+/* GPIOTE IRQ handler — touch (ch0), accel (ch1), button (ch2) */
 extern volatile uint32_t pending_events;
-#define EV_TOUCH (1 << 1)
+#define EV_TOUCH  (1 << 1)
+#define EV_BUTTON (1 << 2)
 
 void GPIOTE_IRQHandler(void) {
     if (GPIOTE_EVENTS_IN(0)) {
@@ -100,6 +103,11 @@ void GPIOTE_IRQHandler(void) {
         GPIOTE_EVENTS_IN(1) = 0;
         accel_set_wrist_wake();
         pending_events |= EV_TOUCH; /* Reuse touch event to trigger wake */
+        __SEV();
+    }
+    if (GPIOTE_EVENTS_IN(2)) {
+        GPIOTE_EVENTS_IN(2) = 0;
+        pending_events |= EV_BUTTON;
         __SEV();
     }
 }

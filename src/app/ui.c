@@ -414,6 +414,11 @@ void ui_render(void) {
     }
 }
 
+void ui_handle_button(void) {
+    if (current_screen != SCREEN_WATCHFACE)
+        ui_switch_dir(SCREEN_WATCHFACE, -1);
+}
+
 void ui_mark_dirty(void) {
     screen_dirty = 1;
 }
