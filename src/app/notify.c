@@ -25,6 +25,7 @@ typedef struct {
 
 static notification_t notifications[NOTIFY_MAX];
 static uint8_t notify_count;
+static uint8_t notify_new_flag;  /* Set by notify_push, cleared by consumer */
 static int16_t scroll_y;       /* Current scroll offset in pixels */
 static int16_t scroll_target;  /* Target scroll offset */
 #define ITEM_H      30
@@ -32,7 +33,13 @@ static int16_t scroll_target;  /* Target scroll offset */
 #define CONTENT_Y   40  /* first item y position */
 
 void notify_init(void) {
+    scroll_y = 0;
+    scroll_target = 0;
+}
+
+void notify_clear(void) {
     notify_count = 0;
+    notify_new_flag = 0;
     scroll_y = 0;
     scroll_target = 0;
     for (int i = 0; i < NOTIFY_MAX; i++)
@@ -53,10 +60,17 @@ void notify_push(const char *text) {
     }
     notifications[0].text[j] = 0;
     notifications[0].used = 1;
+    notify_new_flag = 1;
 }
 
 uint8_t notify_get_count(void) {
     return notify_count;
+}
+
+uint8_t notify_has_new(void) {
+    uint8_t f = notify_new_flag;
+    notify_new_flag = 0;
+    return f;
 }
 
 /* Scroll one item up (swipe up = content moves up = see items further down) */

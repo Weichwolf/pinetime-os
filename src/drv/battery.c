@@ -6,6 +6,9 @@ static uint8_t battery_pct;
 void battery_init(void) {
     SAADC_ENABLE = 1;
     SAADC_RESOLUTION = 2; /* 12-bit */
+    /* CH0: AIN7 (battery voltage divider), gain 1/6, ref internal 0.6V */
+    SAADC_CH_PSELP(0) = 8;   /* AIN7 = input 8 (0=NC, 1=AIN0 .. 8=AIN7) */
+    SAADC_CH_CONFIG(0) = (3 << 8) | (1 << 12); /* GAIN=1/6(3), REFSEL=Internal(1) */
     SAADC_RESULT_PTR = (uint32_t)&adc_result;
     SAADC_RESULT_MAXCNT = 1;
 }

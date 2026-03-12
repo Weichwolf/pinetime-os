@@ -7,13 +7,15 @@ static volatile uint8_t tick_flag;   /* Set by RTC IRQ */
 void rtc_init(void) {
     /* RTC1 at 32768 Hz / (PRESCALER+1) = 4096 Hz with PRESCALER=7 */
     /* COMPARE[0]=4096 with SHORTS COMPARE0_CLEAR → 1 Hz interrupt */
+    /* COMPARE[1]=164 (~25Hz) for HR sampling, manually re-armed */
     RTC_PRESCALER(RTC1_BASE) = 7;
     RTC_CC(RTC1_BASE, 0) = 4096;
-    RTC_SHORTS(RTC1_BASE) = 1;  /* COMPARE0_CLEAR */
+    RTC_CC(RTC1_BASE, 1) = 164;   /* 4096/25 ≈ 164 ticks = 25Hz */
+    RTC_SHORTS(RTC1_BASE) = 1;    /* COMPARE0_CLEAR */
 
-    /* Enable COMPARE[0] event and interrupt */
-    RTC_EVTENSET(RTC1_BASE) = RTC_INT_COMPARE(0);
-    RTC_INTENSET(RTC1_BASE) = RTC_INT_COMPARE(0);
+    /* Enable COMPARE[0] + COMPARE[1] events and interrupts */
+    RTC_EVTENSET(RTC1_BASE) = RTC_INT_COMPARE(0) | RTC_INT_COMPARE(1);
+    RTC_INTENSET(RTC1_BASE) = RTC_INT_COMPARE(0) | RTC_INT_COMPARE(1);
 
     /* Enable RTC1 IRQ in NVIC */
     NVIC_ISER(0) = (1 << IRQ_RTC1);
@@ -81,10 +83,22 @@ void rtc_decompose(uint32_t epoch, uint8_t *hour, uint8_t *min, uint8_t *sec,
     *day = days + 1;
 }
 
+/* Event flags (shared with main.c) */
+extern volatile uint32_t pending_events;
+#define EV_HR (1 << 5)
+
 /* RTC1 IRQ handler */
 void RTC1_IRQHandler(void) {
     if (RTC_EVENTS_COMPARE(RTC1_BASE, 0)) {
         RTC_EVENTS_COMPARE(RTC1_BASE, 0) = 0;
         tick_flag = 1;
+    }
+    if (RTC_EVENTS_COMPARE(RTC1_BASE, 1)) {
+        RTC_EVENTS_COMPARE(RTC1_BASE, 1) = 0;
+        /* Re-arm: next COMPARE[1] = current counter + 164 (mod 4096) */
+        uint32_t cnt = RTC_COUNTER(RTC1_BASE);
+        RTC_CC(RTC1_BASE, 1) = (cnt + 164) & 0xFFF; /* 12-bit counter wraps at 4096 */
+        pending_events |= EV_HR;
+        __SEV();
     }
 }

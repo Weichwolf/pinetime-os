@@ -12,30 +12,57 @@ extern int i2c_write(uint8_t addr, const uint8_t *data, uint32_t len);
 extern int i2c_write_read(uint8_t addr, const uint8_t *tx, uint32_t tx_len,
                           uint8_t *rx, uint32_t rx_len);
 
+#define HR_TARGET_PEAKS  5   /* Measure 5 beats, then sleep */
+#define HR_PAUSE_SEC    60   /* Seconds between measurements */
+#define HR_TIMEOUT_SEC  30   /* Give up if no 5 peaks within this */
+
 static uint8_t hr_enabled;
 static uint32_t ppg_value;
 static uint8_t hr_bpm;
 
-/* Peak detection state */
-static uint32_t ppg_prev, ppg_prev2;
-static uint32_t ppg_peak_count;
-static uint8_t ppg_samples;   /* distinct samples since last */
-static uint8_t hr_elapsed_sec;
+/* Duty-cycle state */
+enum hr_state { HR_SLEEPING, HR_MEASURING };
+static enum hr_state state;
+static uint8_t pause_countdown;  /* seconds until next measurement */
 
-void hr_init(void) {
-    hr_bpm = 0;
-    ppg_prev = 0;
-    ppg_prev2 = 0;
-    ppg_peak_count = 0;
-    ppg_samples = 0;
-    hr_elapsed_sec = 0;
-    /* Enable sensor immediately — HR runs continuously in background */
+/* Peak detection */
+static uint32_t ppg_prev, ppg_prev2;
+static uint8_t ppg_samples;      /* distinct samples in current measurement */
+static uint8_t peak_count;
+static uint16_t first_peak_sample; /* sample index of first peak */
+static uint16_t last_peak_sample;  /* sample index of latest peak */
+static uint8_t measure_seconds;    /* seconds since measurement started */
+
+static void sensor_on(void) {
     uint8_t cmd[] = { REG_ENABLE, 0xD0 }; /* HEN=1, HWT=01, PDRIVE=01 */
     i2c_write(HRS3300_ADDR, cmd, 2);
     hr_enabled = 1;
 }
 
-/* Called from main loop — deduplicates reads, only processes new HRS3300 samples */
+static void sensor_off(void) {
+    uint8_t cmd[] = { REG_ENABLE, 0x00 };
+    i2c_write(HRS3300_ADDR, cmd, 2);
+    hr_enabled = 0;
+}
+
+static void start_measurement(void) {
+    state = HR_MEASURING;
+    ppg_prev = 0;
+    ppg_prev2 = 0;
+    ppg_samples = 0;
+    peak_count = 0;
+    measure_seconds = 0;
+    sensor_on();
+}
+
+void hr_init(void) {
+    hr_bpm = 0;
+    ppg_value = 0;
+    pause_countdown = 0; /* Start measuring immediately */
+    start_measurement();
+}
+
+/* Called at 25Hz via RTC COMPARE[1] */
 void hr_sample(void) {
     if (!hr_enabled) return;
 
@@ -58,24 +85,45 @@ void hr_sample(void) {
     ppg_samples++;
 
     /* Peak detection: prev > both neighbors */
-    if (ppg_samples >= 3 && ppg_prev > ppg_prev2 && ppg_prev > v)
-        ppg_peak_count++;
+    if (ppg_samples >= 3 && ppg_prev > ppg_prev2 && ppg_prev > v) {
+        peak_count++;
+        if (peak_count == 1)
+            first_peak_sample = ppg_samples - 1; /* prev was the peak */
+        last_peak_sample = ppg_samples - 1;
+
+        if (peak_count >= HR_TARGET_PEAKS) {
+            /* BPM = 60 * intervals / time_in_seconds
+             * intervals = peak_count - 1
+             * time_in_seconds = (last - first) / 25 */
+            uint16_t span = last_peak_sample - first_peak_sample;
+            if (span > 0)
+                hr_bpm = (uint8_t)(((uint32_t)(peak_count - 1) * 60 * 25) / span);
+            /* Done — sleep sensor */
+            sensor_off();
+            state = HR_SLEEPING;
+            pause_countdown = HR_PAUSE_SEC;
+        }
+    }
 
     ppg_prev2 = ppg_prev;
     ppg_prev = v;
 }
 
-/* Called at 1Hz from RTC tick — computes BPM from time-based window */
+/* Called at 1Hz from RTC tick */
 void hr_tick(void) {
-    hr_elapsed_sec++;
-    if (hr_elapsed_sec >= 15) { /* 15-second window */
-        if (ppg_peak_count > 0)
-            hr_bpm = (ppg_peak_count * 60) / hr_elapsed_sec;
-        else
-            hr_bpm = 0;
-        ppg_peak_count = 0;
-        ppg_samples = 0;
-        hr_elapsed_sec = 0;
+    if (state == HR_SLEEPING) {
+        if (pause_countdown > 0)
+            pause_countdown--;
+        if (pause_countdown == 0)
+            start_measurement();
+    } else {
+        /* Timeout: if no 5 peaks in HR_TIMEOUT_SEC, give up this cycle */
+        measure_seconds++;
+        if (measure_seconds >= HR_TIMEOUT_SEC) {
+            sensor_off();
+            state = HR_SLEEPING;
+            pause_countdown = HR_PAUSE_SEC;
+        }
     }
 }
 

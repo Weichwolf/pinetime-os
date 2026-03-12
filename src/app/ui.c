@@ -36,6 +36,7 @@ extern void notify_init(void);
 extern void notify_scroll_up(void);
 extern void notify_scroll_down(void);
 extern uint8_t notify_animate(void);
+extern uint8_t notify_has_new(void);
 
 extern void steps_draw(uint16_t *buf, uint16_t y, uint16_t h);
 extern void steps_init(void);
@@ -421,4 +422,9 @@ void ui_handle_button(void) {
 
 void ui_mark_dirty(void) {
     screen_dirty = 1;
+}
+
+void ui_check_notifications(void) {
+    if (notify_has_new())
+        ui_switch_dir(SCREEN_NOTIFICATIONS, -1); /* Slide in from top */
 }

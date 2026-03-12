@@ -25,7 +25,7 @@ extern void hr_sample(void);
 extern void hr_tick(void);
 extern void steps_update(void);
 extern void hr_screen_update(void);
-extern void notify_init(void);
+extern void notify_clear(void);
 extern void flash_init(void);
 extern void flash_load_settings(void);
 extern void flash_save_settings(void);
@@ -44,6 +44,7 @@ extern void ui_handle_button(void);
 extern void ui_render(void);
 extern void ui_mark_dirty(void);
 extern uint8_t ui_current_screen(void);
+extern void ui_check_notifications(void);
 
 /* RTC API */
 extern uint8_t rtc_tick_pending(void);
@@ -57,6 +58,7 @@ volatile uint32_t pending_events;
 #define EV_BUTTON   (1 << 2)
 #define EV_BLE      (1 << 3)
 #define EV_RENDER   (1 << 4)
+#define EV_HR       (1 << 5)
 
 /* MCUboot boot confirmation — write 0x01 to image_ok (0x7BFE8) */
 #define MCUBOOT_IMAGE_OK_ADDR  0x0007BFE8
@@ -117,7 +119,7 @@ int main(void) {
     touch_init();
     accel_init();
     hr_init();
-    notify_init();
+    notify_clear();
     music_init();
     flash_init();
     watchface_init();
@@ -173,6 +175,7 @@ int main(void) {
             rtc_tick();
             idle_seconds++;
             hr_tick();
+            battery_sample();
             if (!display_asleep) {
                 if (idle_seconds >= SLEEP_TIMEOUT) {
                     enter_sleep();
@@ -184,7 +187,8 @@ int main(void) {
             }
         }
 
-        hr_sample(); /* ~30Hz peak detection (runs even during sleep for continuous BPM) */
+        if (ev & EV_HR)
+            hr_sample(); /* 25Hz via RTC COMPARE[1], runs 24/7 */
 
         if (!display_asleep) {
             uint8_t scr = ui_current_screen();
@@ -196,12 +200,13 @@ int main(void) {
                 ui_mark_dirty();
             }
             ble_handle();
+            ui_check_notifications();
             ui_render();
         }
 
         wdt_feed();
 
         if (!pending_events)
-            __WFE();
+            __WFE(); /* CPU sleeps until IRQ (RTC, touch, button, accel, BLE) */
     }
 }

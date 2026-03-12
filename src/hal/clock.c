@@ -1,6 +1,9 @@
 #include "nrf52.h"
 
 void clock_init(void) {
+    /* Enable DC-DC converter (much more efficient than LDO) */
+    POWER_DCDCEN = 1;
+
     /* Start HFCLK (crystal) */
     CLOCK_EVENTS_HFCLKSTARTED = 0;
     CLOCK_TASKS_HFCLKSTART = 1;
