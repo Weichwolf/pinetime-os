@@ -22,6 +22,8 @@ extern uint8_t accel_wrist_woke(void);
 extern void paddle_tick(void);
 extern void hr_init(void);
 extern void hr_sample(void);
+extern void steps_update(void);
+extern void hr_screen_update(void);
 extern void notify_init(void);
 extern void flash_init(void);
 extern void flash_load_settings(void);
@@ -158,9 +160,11 @@ int main(void) {
             if (!display_asleep) {
                 if (idle_seconds >= SLEEP_TIMEOUT) {
                     enter_sleep();
-                } else if (ui_current_screen() == 0) {
-                    watchface_update();
-                    ui_mark_dirty();
+                } else {
+                    uint8_t scr = ui_current_screen();
+                    if (scr == 0) { watchface_update(); ui_mark_dirty(); }
+                    else if (scr == 4) { steps_update(); ui_mark_dirty(); }   /* SCREEN_STEPS */
+                    else if (scr == 5) { hr_screen_update(); ui_mark_dirty(); } /* SCREEN_HEARTRATE */
                 }
             }
         }
