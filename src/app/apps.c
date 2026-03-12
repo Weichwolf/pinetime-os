@@ -19,8 +19,6 @@ extern uint32_t accel_get_steps(void);
 extern void accel_read_steps(void);
 extern uint8_t hr_get_bpm(void);
 extern uint8_t hr_is_enabled(void);
-extern void hr_enable(void);
-extern void hr_disable(void);
 extern void hr_sample(void);
 
 /* Backlight */
@@ -94,9 +92,13 @@ static char hr_str[8];
 static uint8_t hr_screen_active;
 
 void hr_screen_init(void) {
-    hr_enable();
     hr_screen_active = 1;
-    hr_str[0] = '-'; hr_str[1] = '-'; hr_str[2] = 0;
+    uint8_t bpm = hr_get_bpm();
+    if (bpm > 0)
+        uint_to_str(bpm, hr_str, 1);
+    else {
+        hr_str[0] = '-'; hr_str[1] = '-'; hr_str[2] = 0;
+    }
 }
 
 void hr_screen_update(void) {
@@ -107,7 +109,6 @@ void hr_screen_update(void) {
 }
 
 void hr_screen_exit(void) {
-    hr_disable();
     hr_screen_active = 0;
 }
 

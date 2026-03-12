@@ -23,23 +23,14 @@ static uint32_t ppg_peak_count;
 static uint32_t ppg_sample_count;
 
 void hr_init(void) {
-    hr_enabled = 0;
     hr_bpm = 0;
     ppg_idx = 0;
     ppg_peak_count = 0;
     ppg_sample_count = 0;
-}
-
-void hr_enable(void) {
+    /* Enable sensor immediately — HR runs continuously in background */
     uint8_t cmd[] = { REG_ENABLE, 0xD0 }; /* HEN=1, HWT=01, PDRIVE=01 */
     i2c_write(HRS3300_ADDR, cmd, 2);
     hr_enabled = 1;
-}
-
-void hr_disable(void) {
-    uint8_t cmd[] = { REG_ENABLE, 0x00 };
-    i2c_write(HRS3300_ADDR, cmd, 2);
-    hr_enabled = 0;
 }
 
 void hr_sample(void) {

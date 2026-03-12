@@ -280,6 +280,40 @@ Ziel: Produktionsreif. Sparsam. Robust.
 - OTA/DFU (BLE Firmware Update — optional, benötigt Bootloader)
 - Binary: 29464 Bytes Code (5.7% Flash, 23.8KB BSS)
 
+### Phase 10: UI Overhaul
+Ziel: Launcher, Settings, Navigation wie InfiniTime. Icons statt Text.
+
+**Navigation (InfiniTime-Referenz):**
+- Watchface → Swipe Up → App-Launcher
+- Watchface → Swipe Down → Notifications
+- Watchface → Swipe Right → Quick Settings
+- Watchface → Swipe Left/Right → Watchface-Wechsel (bleibt)
+
+**App-Launcher (aktuell: Textliste mit Cursor):**
+- 3×2 Icon-Grid pro Seite (6 Apps/Seite)
+- Prozedurale Icons pro App (wie icons.c — Battery, Heart, Steps existieren bereits)
+- Neue Icons: Music (Note), Flashlight (Blitz), Paddle (Schläger), Paint (Pinsel), Notifications (Glocke), Settings (Zahnrad)
+- Swipe Up/Down = Seitenwechsel (Page-by-Page, nicht Einzel-Scroll)
+- Tap = App starten (Touch-Koordinaten → Grid-Position berechnen)
+- Seiten-Indikator (Punkte)
+
+**Quick Settings (aktuell: nur Brightness-Text):**
+- Swipe Right vom Watchface (aktuell Swipe Down → ändern)
+- 2×2 Button-Grid: Brightness, Flashlight, Notifications-Toggle, Settings-Zugang
+- Tap auf Settings-Button → Full Settings
+
+**Settings (aktuell: Brightness + Watchface auf einem Screen):**
+- Eigener Multi-Page-Screen (4 Items/Seite, Swipe Up/Down = Seitenwechsel)
+- Seite 1: Display (Timeout), Wake Up, Time Format, Watchface
+- Seite 2: Steps (Ziel), Battery Info, About (Version/BLE)
+- Sub-Screens mit Radio-Buttons/Checkboxen für Optionen
+- Swipe Down = Zurück
+
+**Fehlende Apps:**
+- Timer (Countdown mit Alarm/Motor-Vibration)
+- Stopwatch (Lap-Zeiten)
+- Alarm (täglicher Wecker, Motor-Vibration)
+
 ## Referenzen
 
 - **Emulator**: `~/Git/pinetime-emu/` — nRF52832 Emulator mit RADIO, alle Peripherals

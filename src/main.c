@@ -21,6 +21,7 @@ extern void accel_init(void);
 extern uint8_t accel_wrist_woke(void);
 extern void paddle_tick(void);
 extern void hr_init(void);
+extern void hr_sample(void);
 extern void notify_init(void);
 extern void flash_init(void);
 extern void flash_load_settings(void);
@@ -66,7 +67,7 @@ static void wdt_feed(void) {
 }
 
 /* Sleep management */
-#define SLEEP_TIMEOUT  15  /* seconds of inactivity before display sleep */
+#define SLEEP_TIMEOUT  60  /* seconds of inactivity before display sleep */
 static uint8_t idle_seconds;
 static uint8_t display_asleep;
 
@@ -144,6 +145,7 @@ int main(void) {
         if (rtc_tick_pending()) {
             rtc_tick();
             idle_seconds++;
+            hr_sample();
             if (!display_asleep) {
                 if (idle_seconds >= SLEEP_TIMEOUT) {
                     enter_sleep();

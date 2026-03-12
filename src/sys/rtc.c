@@ -5,12 +5,15 @@ static volatile uint32_t unix_time;  /* Seconds since epoch */
 static volatile uint8_t tick_flag;   /* Set by RTC IRQ */
 
 void rtc_init(void) {
-    /* RTC1 at 32768 Hz / (PRESCALER+1) = 1 Hz with PRESCALER=32767 */
-    RTC_PRESCALER(RTC1_BASE) = 32767;
+    /* RTC1 at 32768 Hz / (PRESCALER+1) = 4096 Hz with PRESCALER=7 */
+    /* COMPARE[0]=4096 with SHORTS COMPARE0_CLEAR → 1 Hz interrupt */
+    RTC_PRESCALER(RTC1_BASE) = 7;
+    RTC_CC(RTC1_BASE, 0) = 4096;
+    RTC_SHORTS(RTC1_BASE) = 1;  /* COMPARE0_CLEAR */
 
-    /* Enable TICK event and interrupt */
-    RTC_EVTENSET(RTC1_BASE) = RTC_INT_TICK;
-    RTC_INTENSET(RTC1_BASE) = RTC_INT_TICK;
+    /* Enable COMPARE[0] event and interrupt */
+    RTC_EVTENSET(RTC1_BASE) = RTC_INT_COMPARE(0);
+    RTC_INTENSET(RTC1_BASE) = RTC_INT_COMPARE(0);
 
     /* Enable RTC1 IRQ in NVIC */
     NVIC_ISER(0) = (1 << IRQ_RTC1);
@@ -80,8 +83,8 @@ void rtc_decompose(uint32_t epoch, uint8_t *hour, uint8_t *min, uint8_t *sec,
 
 /* RTC1 IRQ handler */
 void RTC1_IRQHandler(void) {
-    if (RTC_EVENTS_TICK(RTC1_BASE)) {
-        RTC_EVENTS_TICK(RTC1_BASE) = 0;
+    if (RTC_EVENTS_COMPARE(RTC1_BASE, 0)) {
+        RTC_EVENTS_COMPARE(RTC1_BASE, 0) = 0;
         tick_flag = 1;
     }
 }
