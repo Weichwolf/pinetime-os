@@ -69,7 +69,7 @@ void ui_mark_dirty(void) { }
 #ifndef TEST_HOST
 #define TEST_HOST
 #endif
-#include "../../src/ble_services.c"
+#include "../../src/ble/ble_services.c"
 
 static void test_mtu_exchange(void) {
     ble_services_init();

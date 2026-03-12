@@ -14,10 +14,13 @@ LDLIBS   := -lgcc
 
 TARGET   := pinetime-os
 EMU      := ~/Git/pinetime-emu/build/pinetime-emu
+BUILDDIR := build
 
-SRC_S    := $(wildcard src/*.s)
-SRC_C    := $(wildcard src/*.c) $(wildcard fonts/*.c)
-OBJ      := $(SRC_S:.s=.o) $(SRC_C:.c=.o)
+SRC_S    := $(wildcard src/hal/*.s)
+SRC_C    := $(wildcard src/*.c) $(wildcard src/hal/*.c) $(wildcard src/drv/*.c) \
+            $(wildcard src/gfx/*.c) $(wildcard src/ble/*.c) $(wildcard src/app/*.c) \
+            $(wildcard src/sys/*.c) $(wildcard fonts/*.c)
+OBJ      := $(patsubst %,$(BUILDDIR)/%.o,$(SRC_S)) $(patsubst %,$(BUILDDIR)/%.o,$(SRC_C))
 
 all: $(TARGET).bin
 
@@ -28,10 +31,12 @@ $(TARGET).bin: $(TARGET).elf
 	$(OBJCOPY) -O binary $< $@
 	@$(SIZE) $<
 
-%.o: %.s
+$(BUILDDIR)/%.s.o: %.s
+	@mkdir -p $(dir $@)
 	$(AS) $(ASFLAGS) -o $@ $<
 
-%.o: %.c
+$(BUILDDIR)/%.c.o: %.c
+	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 dump: $(TARGET).elf
@@ -76,7 +81,7 @@ test: test-host test-boot test-screenshot
 	@echo "All tests passed."
 
 clean:
-	rm -f $(OBJ) $(TARGET).elf $(TARGET).bin $(TESTS_HOST_BIN)
-	rm -f screenshot.ppm snap_*.ppm fonts/*.o
+	rm -rf $(BUILDDIR) $(TARGET).elf $(TARGET).bin $(TESTS_HOST_BIN)
+	rm -f screenshot.ppm snap_*.ppm
 
-.PHONY: all clean dump run headless test test-host test-boot
+.PHONY: all clean dump run headless test test-host test-boot test-screenshot

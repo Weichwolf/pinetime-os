@@ -3,7 +3,7 @@
 #include <stdio.h>
 
 /* Pull in gradient implementation directly */
-#include "../../src/gradient.c"
+#include "../../src/gfx/gradient.c"
 
 static void test_lerp_endpoints(void) {
     /* t=0 → c0, t=255 → c1 */

@@ -20,35 +20,45 @@ Display: ST7789 240×240 RGB565 SPI. Touch: CST816S I2C. HR: HRS3300 I2C. Accel:
 ```
 pinetime-os/
 ├── src/
-│   ├── startup.s          # Vector Table, Reset Handler, BSS/Data Init
 │   ├── main.c             # Event Loop, Sleep/Wake, Peripheral Init
 │   ├── nrf52.h            # nRF52832 Register Map (MMIO-Konstanten)
-│   ├── clock.c            # HFCLK/LFCLK Setup, RTC
-│   ├── gpio.c             # GPIO, Button, Backlight PWM
-│   ├── spi.c              # SPIM + EasyDMA (Display, ext. Flash)
-│   ├── i2c.c              # TWIM + EasyDMA (Touch, HR, Accel)
-│   ├── display.c          # ST7789 Init/Sleep/Wake, Command/Data
-│   ├── render.c           # Tile-Renderer (240×N Strips, Double-Buffer)
-│   ├── font.c             # Anti-Aliased Bitmap Fonts (4-bit Alpha)
-│   ├── gradient.c         # RGB565 Farbverläufe, Interpolation
-│   ├── touch.c            # CST816S Gesten-Erkennung
-│   ├── hr.c               # HRS3300 PPG-Messung
-│   ├── accel.c            # BMA421 Steps, Wrist-Wake
-│   ├── flash.c            # Ext. SPI NOR (Settings, Logs)
-│   ├── rtc.c              # Zeitverwaltung (UNIX-Epoch, Timezone)
-│   ├── ui.c               # Screen State Machine, Transitions
-│   ├── watchface.c        # Digitale Uhr mit Gradient-Hintergrund
-│   ├── apps.c             # Timer, Stopwatch, Alarm, HR-Anzeige, Steps
-│   ├── notify.c           # Notification Queue + Anzeige
-│   ├── music.c            # Music Control Screen
-│   ├── settings.c         # Einstellungen (Brightness, Watchface, Wake)
-│   ├── battery.c          # SAADC Batteriemessung
-│   ├── ble.c              # Minimaler BLE-Stack (ADV + GATT Server)
-│   └── ble_services.c     # CTS, ANS, Music, HR, Battery, DIS
+│   ├── hal/               # Hardware-Zugriff
+│   │   ├── startup.s      # Vector Table, Reset Handler, BSS/Data Init
+│   │   ├── clock.c        # HFCLK/LFCLK Setup
+│   │   ├── gpio.c         # GPIO, Button, Backlight PWM, Motor
+│   │   ├── spi.c          # SPIM + EasyDMA (Display, ext. Flash)
+│   │   ├── i2c.c          # TWIM + EasyDMA (Touch, HR, Accel)
+│   │   ├── display.c      # ST7789 Init/Sleep/Wake, Command/Data
+│   │   └── flash.c        # Ext. SPI NOR (Settings, Logs)
+│   ├── drv/               # Device-Treiber
+│   │   ├── touch.c        # CST816S Gesten-Erkennung
+│   │   ├── hr.c           # HRS3300 PPG-Messung
+│   │   ├── accel.c        # BMA421 Steps, Wrist-Wake
+│   │   └── battery.c      # SAADC Batteriemessung
+│   ├── gfx/               # Grafik-Pipeline
+│   │   ├── render.c       # Tile-Renderer (240×N Strips, Double-Buffer)
+│   │   ├── font.c         # Anti-Aliased Bitmap Fonts (4-bit Alpha)
+│   │   ├── gradient.c     # RGB565 Farbverläufe, Interpolation
+│   │   └── icons.c        # Prozedurale Icons (Battery, BT, Heart, Steps)
+│   ├── ble/               # BLE-Stack
+│   │   ├── ble.c          # RADIO direkt: ADV + Connection + Link Layer
+│   │   └── ble_services.c # ATT/GATT Server, CTS, ANS, Music, HR, Battery, DIS
+│   ├── app/               # UI + Apps
+│   │   ├── ui.c           # Screen State Machine, Transitions
+│   │   ├── watchface.c    # Digitale Uhr mit Gradient-Hintergrund
+│   │   ├── watchface_analog.c # Analoge Uhr (Xiaolin Wu Anti-Aliasing)
+│   │   ├── apps.c         # Launcher, Steps, HR, Flashlight, Settings
+│   │   ├── notify.c       # Notification Queue + Anzeige
+│   │   ├── music.c        # Music Control Screen
+│   │   ├── paddle.c       # Pong-Spiel
+│   │   └── paint.c        # Touch-Canvas mit Farbpalette
+│   └── sys/               # System
+│       ├── rtc.c          # Zeitverwaltung (UNIX-Epoch, Timezone)
+│       └── libc.c         # memset, memcpy, memcmp, strlen
+├── build/                 # Kompilate (.o) — nicht in Git
 ├── fonts/                 # Font-Daten (generiert, .c/.h)
 ├── link.ld                # Linker Script (512K Flash, 64K SRAM)
-├── Makefile               # arm-none-eabi-gcc, -Os -flto
-└── CMakeLists.txt         # Optional (Makefile ist primär)
+└── Makefile               # arm-none-eabi-gcc, -Os -flto
 ```
 
 ## Display-Rendering
