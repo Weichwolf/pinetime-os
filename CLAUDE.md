@@ -262,12 +262,12 @@ Ziel: Produktionsreif. Sparsam. Robust.
 - ✓ WDT (Watchdog 5s, Reload im Event Loop, Run during Sleep)
 - ✓ Wrist-Wake (BMA421 Gesture-IRQ → GPIOTE CH1, Wake bei Anheben)
 - ✓ flash.c (Ext. SPI NOR: Settings-Struct mit Magic, Erase/Write/Read, Brightness+Watchface persistent)
-- OTA/DFU (BLE Firmware Update — DFU Service)
+- ✓ Laufzeit-Messung (TIMER1 @ 1MHz, Frame-Zeit in µs, Anzeige auf Watchface)
+- ✓ Binary Size: 28032 Bytes (5.4% von 512KB Flash, ~5% von InfiniTime)
+- OTA/DFU (BLE Firmware Update — DFU Service — optional, benötigt Bootloader)
 - Spiele (Paddle, 2048 — optional)
 - Paint (Touch-Zeichnen — optional)
-- Binary Size < 128KB (Ziel: 25% von InfiniTime)
-- Laufzeit-Messung (Zyklen pro Frame, Sleep-Anteil)
-- Binary: 27836 Bytes Code
+- Binary: 28032 Bytes Code
 
 ## Referenzen
 

@@ -14,6 +14,26 @@ extern void display_send_pixels_dma(const uint8_t *data, uint32_t len);
 extern int spi_dma_done(void);
 extern void spi_wait(void);
 
+/* Performance counters */
+#define PERF_TIMER TIMER1_BASE
+
+static uint32_t perf_frame_us;     /* Last frame time in microseconds */
+static uint32_t perf_frame_count;
+
+static void perf_init(void) {
+    TIMER_MODE(PERF_TIMER) = 0;        /* Timer mode */
+    TIMER_BITMODE(PERF_TIMER) = 3;     /* 32-bit */
+    TIMER_PRESCALER(PERF_TIMER) = 4;   /* 16MHz / 2^4 = 1MHz → 1µs per tick */
+    TIMER_TASKS_START(PERF_TIMER) = 1;
+    perf_frame_us = 0;
+    perf_frame_count = 0;
+}
+
+static uint32_t perf_capture(void) {
+    TIMER_TASKS_CAPTURE(PERF_TIMER, 0) = 1;
+    return TIMER_CC(PERF_TIMER, 0);
+}
+
 /* Double-buffered tile buffers */
 static uint16_t tile_buf[2][DISPLAY_W * TILE_H];
 static int active_buf;
@@ -38,6 +58,7 @@ uint16_t render_tile_count(void) { return TILE_COUNT; }
 void render_init(void) {
     active_buf = 0;
     memset(tile_buf, 0, sizeof(tile_buf));
+    perf_init();
 }
 
 void render_flush_tile(uint16_t tile_idx) {
@@ -56,6 +77,7 @@ void render_flush_tile(uint16_t tile_idx) {
 }
 
 void render_frame(void (*draw_tile)(uint16_t *buf, uint16_t y, uint16_t h)) {
+    uint32_t t0 = perf_capture();
     for (uint16_t i = 0; i < TILE_COUNT; i++) {
         uint16_t *buf = tile_buf[active_buf];
         uint16_t y = i * TILE_H;
@@ -66,7 +88,13 @@ void render_frame(void (*draw_tile)(uint16_t *buf, uint16_t y, uint16_t h)) {
         /* Send tile to display */
         render_flush_tile(i);
     }
+    uint32_t t1 = perf_capture();
+    perf_frame_us = t1 - t0;
+    perf_frame_count++;
 }
+
+uint32_t render_get_frame_us(void) { return perf_frame_us; }
+uint32_t render_get_frame_count(void) { return perf_frame_count; }
 
 /* Utility: fill tile buffer with solid color */
 void render_fill(uint16_t *buf, uint16_t color, uint32_t pixels) {

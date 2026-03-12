@@ -25,6 +25,9 @@ extern void icon_bluetooth(uint16_t *buf, uint16_t buf_w,
                            int x, int y, int tile_y, int tile_h,
                            uint16_t color);
 
+/* Performance */
+extern uint32_t render_get_frame_us(void);
+
 /* Analog watchface */
 extern void watchface_analog_init(void);
 extern void watchface_analog_update(void);
@@ -131,6 +134,20 @@ static void watchface_digital_draw(uint16_t *buf, uint16_t y, uint16_t h) {
 
     /* BLE icon top-left */
     icon_bluetooth(buf, DISPLAY_W, 5, 5, y, h, 0x07FF); /* cyan */
+
+    /* Frame time (bottom-left, dim) */
+    uint32_t us = render_get_frame_us();
+    if (us > 0) {
+        char fps_str[12];
+        char *p = fps_str;
+        uint32_t ms = us / 1000;
+        if (ms >= 100) *p++ = '0' + (ms / 100) % 10;
+        if (ms >= 10) *p++ = '0' + (ms / 10) % 10;
+        *p++ = '0' + ms % 10;
+        *p++ = 'm'; *p++ = 's';
+        *p = 0;
+        font_draw_small(buf, DISPLAY_W, 5, 225, y, h, fps_str, 0x4208);
+    }
 }
 
 /* Dispatch to active watchface */
