@@ -55,6 +55,7 @@ extern void music_handle_gesture(uint8_t gesture);
 
 /* Watchface selection */
 extern void watchface_next_face(void);
+extern void flash_save_settings(void);
 
 /* Gradient + font */
 extern void gradient_fill_v(uint16_t *buf, uint16_t w, uint16_t h,
@@ -211,6 +212,7 @@ void ui_handle_gesture(uint8_t gesture) {
         else if (gesture == 3 || gesture == 4) { /* SWIPE_LEFT/RIGHT — cycle watchface */
             watchface_next_face();
             watchface_update();
+            flash_save_settings();
             screen_dirty = 1;
         }
         break;

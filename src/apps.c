@@ -25,6 +25,8 @@ extern void hr_sample(void);
 
 /* Backlight */
 extern void gpio_backlight_set(uint8_t level);
+extern void flash_set_brightness(uint8_t level);
+extern void flash_save_settings(void);
 
 /* Watchface */
 extern uint8_t watchface_get_face(void);
@@ -171,6 +173,8 @@ void settings_brightness_up(void) {
     if (brightness_level < 3) {
         brightness_level++;
         gpio_backlight_set(brightness_level);
+        flash_set_brightness(brightness_level);
+        flash_save_settings();
     }
 }
 
@@ -178,5 +182,7 @@ void settings_brightness_down(void) {
     if (brightness_level > 0) {
         brightness_level--;
         gpio_backlight_set(brightness_level);
+        flash_set_brightness(brightness_level);
+        flash_save_settings();
     }
 }

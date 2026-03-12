@@ -21,6 +21,9 @@ extern void accel_init(void);
 extern uint8_t accel_wrist_woke(void);
 extern void hr_init(void);
 extern void notify_init(void);
+extern void flash_init(void);
+extern void flash_load_settings(void);
+extern void flash_save_settings(void);
 extern void music_init(void);
 extern void ui_init(void);
 extern void ble_init(void);
@@ -98,6 +101,7 @@ int main(void) {
     hr_init();
     notify_init();
     music_init();
+    flash_init();
     watchface_init();
     ui_init();
     ble_init();
@@ -105,6 +109,7 @@ int main(void) {
 
     wdt_init();
     gpio_backlight_set(2);
+    flash_load_settings(); /* Restore brightness + watchface after all inits */
     idle_seconds = 0;
     display_asleep = 0;
 

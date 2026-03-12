@@ -260,14 +260,14 @@ Ziel: Schön. RGB565 voll ausnutzen.
 Ziel: Produktionsreif. Sparsam. Robust.
 - ✓ Display Sleep (ST7789 Sleep-In + Backlight Off nach 15s Idle, Touch-IRQ als Wakeup)
 - ✓ WDT (Watchdog 5s, Reload im Event Loop, Run during Sleep)
-- Wrist-Wake (BMA421 Interrupt bei Anheben)
-- flash.c (Ext. SPI NOR: Settings persistent speichern, Restore nach Boot)
+- ✓ Wrist-Wake (BMA421 Gesture-IRQ → GPIOTE CH1, Wake bei Anheben)
+- ✓ flash.c (Ext. SPI NOR: Settings-Struct mit Magic, Erase/Write/Read, Brightness+Watchface persistent)
 - OTA/DFU (BLE Firmware Update — DFU Service)
 - Spiele (Paddle, 2048 — optional)
 - Paint (Touch-Zeichnen — optional)
 - Binary Size < 128KB (Ziel: 25% von InfiniTime)
 - Laufzeit-Messung (Zyklen pro Frame, Sleep-Anteil)
-- Binary: 27232 Bytes Code
+- Binary: 27836 Bytes Code
 
 ## Referenzen
 
