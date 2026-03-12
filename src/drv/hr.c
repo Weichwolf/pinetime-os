@@ -16,23 +16,26 @@ static uint8_t hr_enabled;
 static uint32_t ppg_value;
 static uint8_t hr_bpm;
 
-/* Simple peak detection for BPM estimation */
-static uint32_t ppg_history[8];
-static uint8_t ppg_idx;
+/* Peak detection state */
+static uint32_t ppg_prev, ppg_prev2;
 static uint32_t ppg_peak_count;
-static uint32_t ppg_sample_count;
+static uint8_t ppg_samples;   /* distinct samples since last */
+static uint8_t hr_elapsed_sec;
 
 void hr_init(void) {
     hr_bpm = 0;
-    ppg_idx = 0;
+    ppg_prev = 0;
+    ppg_prev2 = 0;
     ppg_peak_count = 0;
-    ppg_sample_count = 0;
+    ppg_samples = 0;
+    hr_elapsed_sec = 0;
     /* Enable sensor immediately — HR runs continuously in background */
     uint8_t cmd[] = { REG_ENABLE, 0xD0 }; /* HEN=1, HWT=01, PDRIVE=01 */
     i2c_write(HRS3300_ADDR, cmd, 2);
     hr_enabled = 1;
 }
 
+/* Called from main loop — deduplicates reads, only processes new HRS3300 samples */
 void hr_sample(void) {
     if (!hr_enabled) return;
 
@@ -47,26 +50,32 @@ void hr_sample(void) {
     reg = REG_PPG_DATA_L;
     i2c_write_read(HRS3300_ADDR, &reg, 1, &l, 1);
 
-    ppg_value = ((uint32_t)m << 8) | ((h & 0x0F) << 4) | (l & 0x0F) |
-                (((uint32_t)(l >> 4) & 0x03) << 16);
+    uint32_t v = ((uint32_t)m << 8) | ((h & 0x0F) << 4) | (l & 0x0F) |
+                 (((uint32_t)(l >> 4) & 0x03) << 16);
 
-    /* Crude peak detection: track if current > previous and previous < before that */
-    ppg_history[ppg_idx & 7] = ppg_value;
-    ppg_sample_count++;
+    if (v == ppg_value) return; /* Same HRS3300 sample, skip */
+    ppg_value = v;
+    ppg_samples++;
 
-    if (ppg_sample_count >= 3) {
-        uint32_t prev = ppg_history[(ppg_idx - 1) & 7];
-        uint32_t prev2 = ppg_history[(ppg_idx - 2) & 7];
-        if (prev > prev2 && prev > ppg_value)
-            ppg_peak_count++;
-    }
-    ppg_idx++;
+    /* Peak detection: prev > both neighbors */
+    if (ppg_samples >= 3 && ppg_prev > ppg_prev2 && ppg_prev > v)
+        ppg_peak_count++;
 
-    /* Estimate BPM every 30 samples (at 1 Hz = 30 seconds) */
-    if (ppg_sample_count >= 30) {
-        hr_bpm = (ppg_peak_count * 60) / ppg_sample_count;
+    ppg_prev2 = ppg_prev;
+    ppg_prev = v;
+}
+
+/* Called at 1Hz from RTC tick — computes BPM from time-based window */
+void hr_tick(void) {
+    hr_elapsed_sec++;
+    if (hr_elapsed_sec >= 15) { /* 15-second window */
+        if (ppg_peak_count > 0)
+            hr_bpm = (ppg_peak_count * 60) / hr_elapsed_sec;
+        else
+            hr_bpm = 0;
         ppg_peak_count = 0;
-        ppg_sample_count = 0;
+        ppg_samples = 0;
+        hr_elapsed_sec = 0;
     }
 }
 

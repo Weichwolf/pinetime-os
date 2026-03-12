@@ -22,6 +22,7 @@ extern uint8_t accel_wrist_woke(void);
 extern void paddle_tick(void);
 extern void hr_init(void);
 extern void hr_sample(void);
+extern void hr_tick(void);
 extern void steps_update(void);
 extern void hr_screen_update(void);
 extern void notify_init(void);
@@ -156,7 +157,7 @@ int main(void) {
         if (rtc_tick_pending()) {
             rtc_tick();
             idle_seconds++;
-            hr_sample();
+            hr_tick();
             if (!display_asleep) {
                 if (idle_seconds >= SLEEP_TIMEOUT) {
                     enter_sleep();
@@ -168,6 +169,8 @@ int main(void) {
                 }
             }
         }
+
+        hr_sample(); /* ~30Hz peak detection (runs even during sleep for continuous BPM) */
 
         if (!display_asleep) {
             /* Game tick: paddle runs at frame rate when active */
