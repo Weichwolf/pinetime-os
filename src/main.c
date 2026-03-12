@@ -8,6 +8,8 @@ extern void gpio_backlight_set(uint8_t level);
 extern void spi_init(void);
 extern void i2c_init(void);
 extern void display_init(void);
+extern void display_sleep(void);
+extern void display_wake(void);
 extern void render_init(void);
 extern void rtc_init(void);
 extern void battery_init(void);
@@ -46,6 +48,40 @@ volatile uint32_t pending_events;
 #define EV_BLE      (1 << 3)
 #define EV_RENDER   (1 << 4)
 
+/* Watchdog */
+static void wdt_init(void) {
+    WDT_CRV = 5 * 32768;  /* 5 second timeout */
+    WDT_RREN = 1;          /* Enable reload register 0 */
+    WDT_CONFIG = 1;        /* Run during sleep */
+    WDT_TASKS_START = 1;
+}
+
+static void wdt_feed(void) {
+    WDT_RR(0) = 0x6E524635; /* Magic reload value */
+}
+
+/* Sleep management */
+#define SLEEP_TIMEOUT  15  /* seconds of inactivity before display sleep */
+static uint8_t idle_seconds;
+static uint8_t display_asleep;
+
+static void enter_sleep(void) {
+    if (display_asleep) return;
+    display_asleep = 1;
+    gpio_backlight_set(0);
+    display_sleep();
+}
+
+static void wake_up(void) {
+    if (!display_asleep) return;
+    display_asleep = 0;
+    display_wake();
+    gpio_backlight_set(2);
+    watchface_update();
+    ui_mark_dirty();
+    ui_render();
+}
+
 int main(void) {
     clock_init();
     gpio_init();
@@ -66,7 +102,10 @@ int main(void) {
     ble_init();
     ble_start_advertising();
 
+    wdt_init();
     gpio_backlight_set(2);
+    idle_seconds = 0;
+    display_asleep = 0;
 
     /* Initial render */
     ui_mark_dirty();
@@ -78,23 +117,36 @@ int main(void) {
         pending_events = 0;
 
         if (ev & EV_TOUCH) {
-            uint8_t gesture = touch_handle();
-            if (gesture)
-                ui_handle_gesture(gesture);
+            idle_seconds = 0;
+            if (display_asleep) {
+                wake_up();
+                touch_handle(); /* consume the wake gesture */
+            } else {
+                uint8_t gesture = touch_handle();
+                if (gesture)
+                    ui_handle_gesture(gesture);
+            }
         }
 
         if (rtc_tick_pending()) {
             rtc_tick();
-            /* Only update watchface on tick if it's the active screen */
-            if (ui_current_screen() == 0) {
-                watchface_update();
-                ui_mark_dirty();
+            idle_seconds++;
+            if (!display_asleep) {
+                if (idle_seconds >= SLEEP_TIMEOUT) {
+                    enter_sleep();
+                } else if (ui_current_screen() == 0) {
+                    watchface_update();
+                    ui_mark_dirty();
+                }
             }
         }
 
-        ble_handle();
+        if (!display_asleep) {
+            ble_handle();
+            ui_render();
+        }
 
-        ui_render();
+        wdt_feed();
 
         if (!pending_events)
             __WFE();

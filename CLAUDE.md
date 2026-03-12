@@ -258,16 +258,16 @@ Ziel: Schön. RGB565 voll ausnutzen.
 
 ### Phase 9: Power + Polish
 Ziel: Produktionsreif. Sparsam. Robust.
-- Sleep-Modi (System OFF bei langer Inaktivität, RAM Retention)
-- Display Sleep (ST7789 Sleep-In, Backlight Off, Touch-IRQ als Wakeup)
+- ✓ Display Sleep (ST7789 Sleep-In + Backlight Off nach 15s Idle, Touch-IRQ als Wakeup)
+- ✓ WDT (Watchdog 5s, Reload im Event Loop, Run during Sleep)
 - Wrist-Wake (BMA421 Interrupt bei Anheben)
-- WDT (Watchdog, Reload im Event Loop)
 - flash.c (Ext. SPI NOR: Settings persistent speichern, Restore nach Boot)
 - OTA/DFU (BLE Firmware Update — DFU Service)
 - Spiele (Paddle, 2048 — optional)
 - Paint (Touch-Zeichnen — optional)
 - Binary Size < 128KB (Ziel: 25% von InfiniTime)
 - Laufzeit-Messung (Zyklen pro Frame, Sleep-Anteil)
+- Binary: 27232 Bytes Code
 
 ## Referenzen
 
