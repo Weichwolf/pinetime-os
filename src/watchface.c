@@ -1,0 +1,112 @@
+#include <stdint.h>
+
+extern uint32_t rtc_get_time(void);
+extern void rtc_decompose(uint32_t epoch, uint8_t *hour, uint8_t *min, uint8_t *sec,
+                           uint16_t *year, uint8_t *month, uint8_t *day, uint8_t *weekday);
+extern uint8_t battery_percent(void);
+
+extern void gradient_fill_v(uint16_t *buf, uint16_t w, uint16_t h,
+                            uint16_t c_top, uint16_t c_bot,
+                            uint16_t y_off, uint16_t y_total);
+extern int font_draw_big(uint16_t *buf, uint16_t buf_w,
+                         int x, int y, int tile_y, int tile_h,
+                         const char *str, uint16_t color);
+extern int font_draw_small(uint16_t *buf, uint16_t buf_w,
+                           int x, int y, int tile_y, int tile_h,
+                           const char *str, uint16_t color);
+extern int font_measure_big(const char *str);
+extern int font_measure_small(const char *str);
+
+/* Gradient colors */
+#define COLOR_TOP   0x000F  /* dark blue */
+#define COLOR_BOT   0x4008  /* dark purple */
+#define COLOR_TIME  0xFFFF  /* white */
+#define COLOR_DATE  0xBDF7  /* light gray */
+#define COLOR_BAT   0x07E0  /* green */
+
+#define DISPLAY_W   240
+#define DISPLAY_H   240
+
+static const char *weekday_names[] = {
+    "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"
+};
+
+static const char *month_names[] = {
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+};
+
+static char time_str[6];  /* "HH:MM" */
+static char date_str[20]; /* "Thu, 12 Mar 2026" */
+static char bat_str[5];   /* "85%" */
+
+static void format_time(void) {
+    uint8_t h, m, s, wd, mo, d;
+    uint16_t y;
+    uint32_t epoch = rtc_get_time();
+    rtc_decompose(epoch, &h, &m, &s, &y, &mo, &d, &wd);
+
+    time_str[0] = '0' + h / 10;
+    time_str[1] = '0' + h % 10;
+    time_str[2] = ':';
+    time_str[3] = '0' + m / 10;
+    time_str[4] = '0' + m % 10;
+    time_str[5] = 0;
+
+    /* "Thu, 12 Mar 2026" */
+    const char *wn = weekday_names[wd];
+    const char *mn = month_names[mo - 1];
+
+    char *p = date_str;
+    *p++ = wn[0]; *p++ = wn[1]; *p++ = wn[2];
+    *p++ = ','; *p++ = ' ';
+    if (d >= 10) *p++ = '0' + d / 10;
+    *p++ = '0' + d % 10;
+    *p++ = ' ';
+    *p++ = mn[0]; *p++ = mn[1]; *p++ = mn[2];
+    *p++ = ' ';
+    *p++ = '0' + (y / 1000) % 10;
+    *p++ = '0' + (y / 100) % 10;
+    *p++ = '0' + (y / 10) % 10;
+    *p++ = '0' + y % 10;
+    *p = 0;
+
+    uint8_t pct = battery_percent();
+    if (pct >= 100) {
+        bat_str[0] = '1'; bat_str[1] = '0'; bat_str[2] = '0';
+        bat_str[3] = '%'; bat_str[4] = 0;
+    } else {
+        bat_str[0] = (pct >= 10) ? '0' + pct / 10 : ' ';
+        bat_str[1] = '0' + pct % 10;
+        bat_str[2] = '%'; bat_str[3] = 0;
+    }
+}
+
+/* Draw one tile of the watchface (called per tile by render_frame) */
+void watchface_draw_tile(uint16_t *buf, uint16_t y, uint16_t h) {
+    /* Background gradient */
+    gradient_fill_v(buf, DISPLAY_W, h, COLOR_TOP, COLOR_BOT, y, DISPLAY_H);
+
+    /* Time: centered vertically around y=80 */
+    int time_w = font_measure_big(time_str);
+    int time_x = (DISPLAY_W - time_w) / 2;
+    int time_y = 80;
+    font_draw_big(buf, DISPLAY_W, time_x, time_y, y, h, time_str, COLOR_TIME);
+
+    /* Date: centered below time, at y=140 */
+    int date_w = font_measure_small(date_str);
+    int date_x = (DISPLAY_W - date_w) / 2;
+    int date_y = 140;
+    font_draw_small(buf, DISPLAY_W, date_x, date_y, y, h, date_str, COLOR_DATE);
+
+    /* Battery: top-right corner */
+    font_draw_small(buf, DISPLAY_W, 195, 5, y, h, bat_str, COLOR_BAT);
+}
+
+void watchface_update(void) {
+    format_time();
+}
+
+void watchface_init(void) {
+    format_time();
+}

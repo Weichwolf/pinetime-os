@@ -9,14 +9,19 @@ extern void spi_init(void);
 extern void i2c_init(void);
 extern void display_init(void);
 extern void render_init(void);
+extern void rtc_init(void);
+extern void battery_init(void);
+extern void battery_sample(void);
+extern void watchface_init(void);
+extern void watchface_update(void);
 
 /* Render API */
 extern void render_frame(void (*draw_tile)(uint16_t *buf, uint16_t y, uint16_t h));
+extern void watchface_draw_tile(uint16_t *buf, uint16_t y, uint16_t h);
 
-/* Gradient */
-extern void gradient_fill_v(uint16_t *buf, uint16_t w, uint16_t h,
-                            uint16_t c_top, uint16_t c_bot,
-                            uint16_t y_off, uint16_t y_total);
+/* RTC API */
+extern uint8_t rtc_tick_pending(void);
+extern void rtc_tick(void);
 
 /* Event flags */
 volatile uint32_t pending_events;
@@ -27,14 +32,6 @@ volatile uint32_t pending_events;
 #define EV_BLE      (1 << 3)
 #define EV_RENDER   (1 << 4)
 
-/* Gradient colors: deep blue → dark purple */
-#define COLOR_TOP   0x000F  /* dark blue */
-#define COLOR_BOT   0x4008  /* dark purple */
-
-static void draw_gradient_tile(uint16_t *buf, uint16_t y, uint16_t h) {
-    gradient_fill_v(buf, 240, h, COLOR_TOP, COLOR_BOT, y, 240);
-}
-
 int main(void) {
     clock_init();
     gpio_init();
@@ -42,18 +39,26 @@ int main(void) {
     i2c_init();
     display_init();
     render_init();
+    rtc_init();
+    battery_init();
+    battery_sample();
+    watchface_init();
 
     gpio_backlight_set(2);
 
-    /* Draw gradient background */
-    render_frame(draw_gradient_tile);
+    /* Initial render */
+    render_frame(watchface_draw_tile);
 
     /* Event loop */
     while (1) {
-        uint32_t events = pending_events;
+        (void)pending_events;
         pending_events = 0;
 
-        (void)events;
+        if (rtc_tick_pending()) {
+            rtc_tick();
+            watchface_update();
+            render_frame(watchface_draw_tile);
+        }
 
         if (!pending_events)
             __WFE();

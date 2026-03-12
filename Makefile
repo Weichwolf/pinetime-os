@@ -16,7 +16,7 @@ TARGET   := pinetime-os
 EMU      := ~/Git/pinetime-emu/build/pinetime-emu
 
 SRC_S    := $(wildcard src/*.s)
-SRC_C    := $(wildcard src/*.c)
+SRC_C    := $(wildcard src/*.c) $(wildcard fonts/*.c)
 OBJ      := $(SRC_S:.s=.o) $(SRC_C:.c=.o)
 
 all: $(TARGET).bin
@@ -67,9 +67,9 @@ test-boot: $(TARGET).bin
 test-screenshot: $(TARGET).bin
 	@echo "  SCREENSHOT $(TARGET).bin"
 	@$(EMU) --headless --timeout 3000 $< 2>/dev/null; \
-	if [ -f screenshot.ppm ] && [ -f tests/ref/gradient.ppm ]; then \
-		if cmp -s screenshot.ppm tests/ref/gradient.ppm; then echo "  PASS gradient"; \
-		else echo "  FAIL gradient (screenshot differs)"; exit 1; fi; \
+	if [ -f screenshot.ppm ] && [ -f tests/ref/watchface.ppm ]; then \
+		if cmp -s screenshot.ppm tests/ref/watchface.ppm; then echo "  PASS watchface"; \
+		else echo "  FAIL watchface (screenshot differs)"; exit 1; fi; \
 	else echo "  SKIP (no reference)"; fi
 
 test: test-host test-boot test-screenshot
@@ -77,6 +77,6 @@ test: test-host test-boot test-screenshot
 
 clean:
 	rm -f $(OBJ) $(TARGET).elf $(TARGET).bin $(TESTS_HOST_BIN)
-	rm -f screenshot.ppm snap_*.ppm
+	rm -f screenshot.ppm snap_*.ppm fonts/*.o
 
 .PHONY: all clean dump run headless test test-host test-boot

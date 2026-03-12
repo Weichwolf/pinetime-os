@@ -175,15 +175,17 @@ Ziel: ST7789 zeigt Farbe auf dem Bildschirm.
 - ✓ Host-Tests: gradient_lerp Endpoints/Midpoint, gradient_fill_v Uniformität
 - Binary: 1148 Bytes Code + 15KB BSS (Tile-Buffer)
 
-### Phase 3: Fonts + Watchface
+### Phase 3: Fonts + Watchface ✓
 Ziel: Digitale Uhr mit Uhrzeit auf dem Display.
-- font.c (Bitmap-Font-Renderer, 4-bit Alpha-Blending gegen Tile-Buffer)
-- fonts/ (Große Ziffern 48px+ für Uhr, kleine 16px für UI, generiert als .c)
-- rtc.c (Zeitverwaltung, Sekunden-Tick via RTC COMPARE)
-- watchface.c (Digitale Uhr: HH:MM groß, Datum klein, Gradient-Hintergrund)
-- battery.c (SAADC Batteriespannung → Prozent, Anzeige auf Watchface)
-- Uhrzeit tickt korrekt (RTC-gesteuert, 1Hz Update)
-- Screenshot-Test: Watchface mit Uhrzeit
+- ✓ font.c (4-bit Alpha-Blending, find_glyph, measure/draw_big/small)
+- ✓ fonts/ (48px Ziffern+Doppelpunkt für Uhr, 16px Alphanumerisch für UI — tools/genfont.py)
+- ✓ rtc.c (RTC1 @ 1Hz Tick, UNIX-Epoch, Decompose Y/M/D/H/M/S/Weekday, IRQ Handler)
+- ✓ watchface.c (HH:MM groß zentriert, Datum klein, Batterie oben-rechts, Gradient-Hintergrund)
+- ✓ battery.c (SAADC 12-bit, Spannungsteiler → Prozent-Mapping)
+- ✓ Uhrzeit tickt korrekt (24 Frames in 3s Emulator-Lauf)
+- ✓ Screenshot-Test: Watchface deterministisch (tests/ref/watchface.ppm)
+- ✓ Host-Tests: rtc_decompose (Epoch 0, 2026-03-12, Schaltjahr, Jahresende)
+- Binary: 17296 Bytes Code + 15KB BSS
 
 ### Phase 4: Touch + UI Navigation
 Ziel: Swipe-Gesten wechseln zwischen Screens.

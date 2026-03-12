@@ -1,0 +1,6 @@
+*.o
+*.elf
+*.bin
+*.ppm
+tests/host/test_gradient
+tests/host/test_rtc
