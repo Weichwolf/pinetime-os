@@ -14,16 +14,23 @@ extern void battery_init(void);
 extern void battery_sample(void);
 extern void watchface_init(void);
 extern void watchface_update(void);
+extern void touch_init(void);
+extern void ui_init(void);
 
-/* Render API */
-extern void render_frame(void (*draw_tile)(uint16_t *buf, uint16_t y, uint16_t h));
-extern void watchface_draw_tile(uint16_t *buf, uint16_t y, uint16_t h);
+/* Touch API */
+extern uint8_t touch_handle(void);
+
+/* UI API */
+extern void ui_handle_gesture(uint8_t gesture);
+extern void ui_render(void);
+extern void ui_mark_dirty(void);
+extern uint8_t ui_current_screen(void);
 
 /* RTC API */
 extern uint8_t rtc_tick_pending(void);
 extern void rtc_tick(void);
 
-/* Event flags */
+/* Event flags (shared with IRQ handlers) */
 volatile uint32_t pending_events;
 
 #define EV_TICK     (1 << 0)
@@ -42,23 +49,37 @@ int main(void) {
     rtc_init();
     battery_init();
     battery_sample();
+    touch_init();
     watchface_init();
+    ui_init();
 
     gpio_backlight_set(2);
 
     /* Initial render */
-    render_frame(watchface_draw_tile);
+    ui_mark_dirty();
+    ui_render();
 
     /* Event loop */
     while (1) {
-        (void)pending_events;
+        uint32_t ev = pending_events;
         pending_events = 0;
+
+        if (ev & EV_TOUCH) {
+            uint8_t gesture = touch_handle();
+            if (gesture)
+                ui_handle_gesture(gesture);
+        }
 
         if (rtc_tick_pending()) {
             rtc_tick();
-            watchface_update();
-            render_frame(watchface_draw_tile);
+            /* Only update watchface on tick if it's the active screen */
+            if (ui_current_screen() == 0) {
+                watchface_update();
+                ui_mark_dirty();
+            }
         }
+
+        ui_render();
 
         if (!pending_events)
             __WFE();

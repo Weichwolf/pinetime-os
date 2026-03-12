@@ -187,15 +187,17 @@ Ziel: Digitale Uhr mit Uhrzeit auf dem Display.
 - ✓ Host-Tests: rtc_decompose (Epoch 0, 2026-03-12, Schaltjahr, Jahresende)
 - Binary: 17296 Bytes Code + 15KB BSS
 
-### Phase 4: Touch + UI Navigation
+### Phase 4: Touch + UI Navigation ✓
 Ziel: Swipe-Gesten wechseln zwischen Screens.
-- touch.c (CST816S Init, Gesten-Erkennung: Swipe Up/Down/Left/Right, Tap)
-- ui.c (Screen State Machine, Screen-Stack, Transitions)
-- main.c (Event Loop: EV_TICK, EV_TOUCH, EV_BUTTON, EV_RENDER + WFE)
-- Watchface → Swipe Up → App-Launcher
-- Swipe Down → Quick Settings (Brightness, BLE Status)
-- Button → Wakeup / Zurück
-- Swipe Left/Right → Watchface-Wechsel (später mehrere Faces)
+- ✓ touch.c (CST816S I2C 0x15, GPIOTE IRQ auf Pin 28, Gesture/Koordinaten-Readout)
+- ✓ ui.c (Screen State Machine: Watchface/Launcher/QuickSettings, Gesture-Routing)
+- ✓ main.c (Event Loop: EV_TOUCH via GPIOTE IRQ, RTC Tick, ui_render)
+- ✓ Watchface → Swipe Up → App-Launcher (Placeholder)
+- ✓ Swipe Down → Quick Settings (Placeholder)
+- ✓ Swipe Down/Up zum Zurückkehren
+- ✓ Host-Test: UI State Machine (6 Testfälle, Gesture-Navigation + No-Ops)
+- Button/Swipe Left/Right → Phase 8 (Watchface-Wechsel, Transitions)
+- Binary: 17988 Bytes Code
 
 ### Phase 5: Kern-Apps
 Ziel: Grundfunktionen über Touch erreichbar.

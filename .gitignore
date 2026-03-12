@@ -2,5 +2,5 @@
 *.elf
 *.bin
 *.ppm
-tests/host/test_gradient
-tests/host/test_rtc
+tests/host/test_*
+!tests/host/test_*.c
