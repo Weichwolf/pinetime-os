@@ -30,6 +30,12 @@ extern void gpio_backlight_set(uint8_t level);
 extern uint8_t watchface_get_face(void);
 extern void watchface_set_face(uint8_t id);
 
+/* Icons */
+extern void icon_heart(uint16_t *buf, uint16_t buf_w,
+                       int x, int y, int tile_y, int tile_h, uint16_t color);
+extern void icon_steps(uint16_t *buf, uint16_t buf_w,
+                       int x, int y, int tile_y, int tile_h, uint16_t color);
+
 #define W 240
 #define H 240
 #define WHITE 0xFFFF
@@ -70,7 +76,9 @@ void steps_draw(uint16_t *buf, uint16_t y, uint16_t h) {
 
     const char *title = "Steps";
     int tw = font_measure_small(title);
-    font_draw_small(buf, W, (W - tw) / 2, 40, y, h, title, GRAY);
+    int tx = (W - tw) / 2;
+    icon_steps(buf, W, tx - 14, 38, y, h, GREEN);
+    font_draw_small(buf, W, tx, 40, y, h, title, GRAY);
 
     int sw = font_measure_big(steps_str);
     font_draw_big(buf, W, (W - sw) / 2, 90, y, h, steps_str, GREEN);
@@ -106,7 +114,9 @@ void hr_screen_draw(uint16_t *buf, uint16_t y, uint16_t h) {
 
     const char *title = "Heart Rate";
     int tw = font_measure_small(title);
-    font_draw_small(buf, W, (W - tw) / 2, 40, y, h, title, GRAY);
+    int tx = (W - tw) / 2;
+    icon_heart(buf, W, tx - 15, 39, y, h, RED);
+    font_draw_small(buf, W, tx, 40, y, h, title, GRAY);
 
     int hw = font_measure_big(hr_str);
     font_draw_big(buf, W, (W - hw) / 2, 90, y, h, hr_str, RED);

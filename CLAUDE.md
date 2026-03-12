@@ -241,7 +241,7 @@ Ziel: Vollständige Companion-Integration.
 - Timer/Stopwatch/Alarm/Navigation → Phase 9 (nice-to-have)
 - Binary: 24064 Bytes Code
 
-### Phase 8: Watchfaces + Animationen
+### Phase 8: Watchfaces + Animationen ✓
 Ziel: Schön. RGB565 voll ausnutzen.
 - ✓ watchface_analog.c (Analog-Uhr: Sin/Cos-Tabelle 60×1024, Anti-Aliased Linien, Xiaolin Wu)
 - ✓ Stunden-/Minuten-/Sekundenzeiger (60/90/100px, Weiß/Weiß/Rot, Dicke 2/1/0)
@@ -250,10 +250,11 @@ Ziel: Schön. RGB565 voll ausnutzen.
 - ✓ Swipe Left/Right auf Watchface → Watchface-Wechsel (ui.c)
 - ✓ Watchface-Auswahl in Settings angezeigt (apps.c)
 - ✓ Host-Test: Watchface-Cycling (test_ui.c)
-- Screen-Transitions (Slide-Animation bei Swipe, ~10 Frames)
-- Smooth Scrolling in Listen (Notifications, Settings)
-- Icon-Set (Batterie, BLE, HR, Steps, Wetter — als 4-bit Alpha Sprites)
-- Binary: 25660 Bytes Code
+- ✓ Screen-Transitions (Vertikale Slide-Animation, 48px/Frame = 5 Zwischenframes, tile-aligned)
+- ✓ Smooth Scrolling (Notification-Liste: Pixel-Offset mit 10px/Frame Animation)
+- ✓ icons.c (Prozedurale Icons: Battery mit Level-Bars, Bluetooth-Rune, Heart, Steps)
+- ✓ Watchface: Battery-Icon + BLE-Icon, HR-Screen: Heart-Icon, Steps-Screen: Steps-Icon
+- Binary: 27016 Bytes Code
 
 ### Phase 9: Power + Polish
 Ziel: Produktionsreif. Sparsam. Robust.

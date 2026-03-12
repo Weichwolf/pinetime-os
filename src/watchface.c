@@ -17,6 +17,14 @@ extern int font_draw_small(uint16_t *buf, uint16_t buf_w,
 extern int font_measure_big(const char *str);
 extern int font_measure_small(const char *str);
 
+/* Icons */
+extern void icon_battery(uint16_t *buf, uint16_t buf_w,
+                         int x, int y, int tile_y, int tile_h,
+                         uint8_t percent, uint16_t color);
+extern void icon_bluetooth(uint16_t *buf, uint16_t buf_w,
+                           int x, int y, int tile_y, int tile_h,
+                           uint16_t color);
+
 /* Analog watchface */
 extern void watchface_analog_init(void);
 extern void watchface_analog_update(void);
@@ -117,7 +125,12 @@ static void watchface_digital_draw(uint16_t *buf, uint16_t y, uint16_t h) {
     int date_x = (DISPLAY_W - date_w) / 2;
     font_draw_small(buf, DISPLAY_W, date_x, 140, y, h, date_str, COLOR_DATE);
 
+    /* Battery icon + text */
+    icon_battery(buf, DISPLAY_W, 175, 5, y, h, battery_percent(), COLOR_BAT);
     font_draw_small(buf, DISPLAY_W, 195, 5, y, h, bat_str, COLOR_BAT);
+
+    /* BLE icon top-left */
+    icon_bluetooth(buf, DISPLAY_W, 5, 5, y, h, 0x07FF); /* cyan */
 }
 
 /* Dispatch to active watchface */

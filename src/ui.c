@@ -31,6 +31,9 @@ extern void watchface_update(void);
 
 extern void notify_draw(uint16_t *buf, uint16_t y, uint16_t h);
 extern void notify_init(void);
+extern void notify_scroll_up(void);
+extern void notify_scroll_down(void);
+extern uint8_t notify_animate(void);
 
 extern void steps_draw(uint16_t *buf, uint16_t y, uint16_t h);
 extern void steps_init(void);
@@ -250,6 +253,18 @@ void ui_handle_gesture(uint8_t gesture) {
         }
         break;
 
+    case SCREEN_NOTIFICATIONS:
+        if (gesture == 1) /* SWIPE_DOWN = back */
+            ui_back();
+        else if (gesture == 2) { /* SWIPE_UP = scroll down */
+            notify_scroll_down();
+            screen_dirty = 1;
+        } else if (gesture == 3 || gesture == 4) { /* SWIPE_LEFT/RIGHT = scroll up */
+            notify_scroll_up();
+            screen_dirty = 1;
+        }
+        break;
+
     default:
         /* All app screens: swipe down = back */
         if (gesture == 1)
@@ -271,6 +286,9 @@ void ui_render(void) {
         }
         screen_dirty = 1; /* Keep rendering until done */
     } else {
+        /* Animate scroll before rendering */
+        if (current_screen == SCREEN_NOTIFICATIONS && notify_animate())
+            screen_dirty = 1;
         render_frame(screens[current_screen].draw);
     }
 }
